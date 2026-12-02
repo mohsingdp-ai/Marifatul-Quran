@@ -2417,7 +2417,8 @@ html[data-theme="dark"] .share-bulk-links-tile.is-selected::after {
   outline-offset: 1px;
 }
 
-#sarf-sheet {
+#sarf-sheet,
+#root-sheet {
   position: fixed;
   inset: auto 0 0 0;
   width: 100%;
@@ -2434,12 +2435,14 @@ html[data-theme="dark"] .share-bulk-links-tile.is-selected::after {
   overscroll-behavior: contain;
 }
 
-#sarf-sheet::backdrop {
+#sarf-sheet::backdrop,
+#root-sheet::backdrop {
   background: var(--md-scrim);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  #sarf-sheet[open] {
+  #sarf-sheet[open],
+  #root-sheet[open] {
     animation: sarf-up 0.22s ease-out;
   }
 }
@@ -2495,6 +2498,242 @@ html[data-theme="dark"] .share-bulk-links-tile.is-selected::after {
 .sarf-draft {
   margin: 0.6rem 0 0;
   font-size: 0.66rem;
+}
+
+/* مادّہ: gold wherever a root shows — the tag under a word-by-word cell, the strip under a
+   word's grammar parts, the dictionary sheet either one opens. */
+.root-tag {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: calc(6rem * var(--mushaf-scale, 1));
+  margin-top: 0.2rem;
+  padding: 0.1rem 0.55rem 0.2rem;
+  border: 1px solid color-mix(in srgb, var(--md-tertiary) 45%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--md-tertiary) 12%, transparent);
+  color: var(--md-tertiary);
+  cursor: pointer;
+}
+
+.root-tag-ar {
+  font: 600 0.9rem/1.8 var(--md-font-arabic);
+  letter-spacing: 0.05em;
+}
+
+/* A meaning runs to four words or so; a longer one stops after two lines. */
+.root-tag-ur {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font: 0.62rem/2.3 "Noto Nastaliq Urdu", var(--md-font-arabic);
+  text-align: center;
+  text-align-last: center;
+}
+
+.root-tag:focus-visible,
+.root-more:focus-visible {
+  outline: 2px solid var(--md-tertiary);
+  outline-offset: 1px;
+}
+
+.root-strip {
+  margin: 0.6rem -0.9rem -0.75rem;
+  padding: 0.5rem 0.9rem 0.7rem;
+  border-top: 1px solid color-mix(in srgb, var(--md-tertiary) 35%, transparent);
+  background: color-mix(in srgb, var(--md-tertiary) 8%, transparent);
+  border-radius: 0 0 var(--md-shape-md) var(--md-shape-md);
+}
+
+.root-strip-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.root-strip-ar,
+.root-sheet-ar {
+  font-family: var(--md-font-arabic);
+  font-weight: 700;
+  font-size: 1.4rem;
+  line-height: 1.6;
+  letter-spacing: 0.1em;
+  color: var(--md-tertiary);
+}
+
+.root-strip-k {
+  font: 0.7rem/2 "Noto Nastaliq Urdu", var(--md-font-arabic);
+  color: var(--md-on-surface-variant);
+}
+
+.root-strip-ur {
+  font: 0.85rem/2.1 "Noto Nastaliq Urdu", var(--md-font-arabic);
+  color: var(--md-on-surface);
+  text-align: right;
+}
+
+.root-more {
+  margin-top: 0.3rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--md-tertiary);
+  border-radius: 99px;
+  background: transparent;
+  color: var(--md-tertiary);
+  font: 0.8rem/2.2 "Noto Nastaliq Urdu", var(--md-font-arabic);
+  cursor: pointer;
+}
+
+.root-sheet-ar {
+  font-size: 2rem;
+}
+
+/* The root sheet's table: a box per word, its ayat inside the box so each one plainly
+   belongs to the word above it, and a gap before the next word. */
+.rs-cols,
+.rs-main {
+  display: grid;
+  grid-template-columns: minmax(7rem, 38%) 1fr;
+}
+
+.rs-cols {
+  margin-top: 0.6rem;
+  padding: 0 0.75rem;
+  font: 0.75rem/2 "Noto Nastaliq Urdu", var(--md-font-arabic);
+  color: var(--md-on-surface-variant);
+}
+
+.rs-row {
+  margin-top: 0.8rem;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 12px;
+  background: var(--md-card);
+  overflow: hidden;
+}
+
+.rs-cols + .rs-row {
+  margin-top: 0.2rem;
+}
+
+.rs-word {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  padding: 0.5rem 0.75rem;
+  border-inline-end: 1px solid var(--md-outline-variant);
+  font-family: var(--md-font-arabic);
+  font-size: 1.3rem;
+  line-height: 1.7;
+}
+
+.rs-word .rd-a {
+  font-size: inherit;
+}
+
+.rs-type {
+  font: 0.72rem/2 "Noto Nastaliq Urdu", var(--md-font-arabic);
+  color: var(--md-on-surface-variant);
+}
+
+.rs-bab {
+  color: var(--md-tertiary);
+}
+
+.rs-mean {
+  padding: 0.5rem 0.75rem;
+  font: 0.92rem/2.2 "Noto Nastaliq Urdu", var(--md-font-arabic);
+  text-align: right;
+}
+
+.rs-wide .rs-mean {
+  grid-column: 1 / -1;
+}
+
+.rs-ur {
+  margin-top: 0.2rem;
+  font-size: 0.78rem;
+  line-height: 2.1;
+  color: #6b4e8f;
+}
+
+html[data-theme="dark"] .rs-ur,
+html[data-theme="dark"] .rs-note {
+  color: #b79fd9;
+}
+
+.rs-ayah {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.25rem 0.75rem 0.4rem;
+  border-top: 1px dashed var(--md-outline-variant);
+  background: color-mix(in srgb, var(--md-primary) 6%, transparent);
+}
+
+.rs-ref {
+  flex: none;
+  font: 0.68rem/2 "Noto Nastaliq Urdu", var(--md-font-arabic);
+  color: var(--md-on-surface-variant);
+}
+
+.rs-note {
+  margin: 0.9rem 0 0;
+  font: 0.85rem/2.2 "Noto Nastaliq Urdu", var(--md-font-arabic);
+  color: #6b4e8f;
+  text-align: right;
+}
+
+/* The dictionary's own colours: Arabic forms blue, ayat green, Urdu usage purple. */
+.rd-h,
+.rd-v {
+  color: var(--md-tertiary);
+}
+
+.rd-a {
+  font-family: var(--md-font-arabic);
+  font-size: 1.15rem;
+  color: #1f3a93;
+}
+
+.rd-q {
+  font-family: var(--mushaf-font);
+  font-size: 1.15rem;
+  color: var(--md-primary);
+}
+
+.rd-r {
+  font-size: 0.75rem;
+  color: var(--md-on-surface-variant);
+}
+
+.rd-u {
+  color: #6b4e8f;
+}
+
+.rd-s {
+  color: var(--md-on-surface-variant);
+}
+
+html[data-theme="dark"] .rd-a {
+  color: #7fa8f0;
+}
+
+html[data-theme="dark"] .rd-u {
+  color: #b79fd9;
+}
+
+.root-source {
+  margin: 1rem 0 0;
+  font: 0.72rem/1.6 var(--md-font);
+  text-align: center;
+}
+
+.root-source a {
+  color: var(--md-on-surface-variant);
 }
 
 .sarf-root {

@@ -1054,7 +1054,7 @@
     var slots = container.querySelectorAll(".wt:not([data-filled])");
     if (!slots.length) return;
     Array.prototype.forEach.call(slots, function (slot) { slot.dataset.filled = ""; });
-    Promise.all([getParaMorphology(row.para), getStemMeanings(), getPartFixes()]).then(function (res) {
+    Promise.all([getParaMorphology(row.para), getStemMeanings(), getPartFixes(), getRootDictionary()]).then(function (res) {
       var morph = res[0] || {};
       Array.prototype.forEach.call(slots, function (slot) {
         var n = Number(slot.closest(".ayat-item").dataset.ayah);
@@ -1091,7 +1091,7 @@
         (translit ? "<div class=\"wpop-translit\" dir=\"ltr\">" + escapeHtml(translit) + "</div>" : "") +
         "<div class=\"wpop-meaning\" lang=\"ur\" dir=\"rtl\">" +
           escapeHtml((hit && hit.translation && hit.translation.text) || "\u2014") + "</div>" +
-        wordPartsHtml(segs, hit && hit.translation && hit.translation.text, ref) + "</div>";
+        wordPartsHtml(segs, hit && hit.translation && hit.translation.text, ref) + rootStripHtml(segs) + "</div>";
     });
     return html;
   }
@@ -1106,11 +1106,17 @@
   function fillAyahGlosses(item, row) {
     var words = item.querySelectorAll("[data-w]");
     if (!words.length || !words[0].querySelector(".ayah-gloss")) return;
-    getAyahWords(row.para, row.surahNumber, Number(item.dataset.ayah)).then(function (list) {
+    var n = Number(item.dataset.ayah);
+    Promise.all([getAyahWords(row.para, row.surahNumber, n), getParaMorphology(row.para), getRootDictionary()]).then(function (res) {
+      var list = res[0];
       if (!list) return;
+      var morphWords = res[1] && res[1][row.surahNumber + ":" + n];
       Array.prototype.forEach.call(words, function (w) {
-        var hit = findWordMeaning(list, w.firstChild.nodeValue, Number(w.dataset.w));
+        var text = w.firstChild.nodeValue;
+        var hit = findWordMeaning(list, text, Number(w.dataset.w));
         w.querySelector(".ayah-gloss").textContent = (hit && hit.translation && hit.translation.text) || "";
+        var root = wordRoot(findWordSegments(morphWords, Number(w.dataset.w), text));
+        if (root && !w.querySelector(".root-tag")) w.insertAdjacentHTML("beforeend", rootTagHtml(root));
       });
       sizeGlossCells(item);
     });
@@ -4345,6 +4351,8 @@
     wordPopoverEl.addEventListener("click", function (e) {
       if (e.target.closest(".wpop-sound")) playPopWordSound();
       if (e.target.closest(".wpop-sarf")) openSarfSheet();
+      var more = e.target.closest(".root-more");
+      if (more) openRootSheet(more.dataset.root);
     });
     document.body.appendChild(wordPopoverEl);
     return wordPopoverEl;
@@ -4505,7 +4513,8 @@
       getAyahWords(para, surahNumber, ayahNumber),
       simple ? null : getWordSegments(para, surahNumber, ayahNumber, wordIndex, word),
       simple ? null : getStemMeanings(),
-      simple ? null : getPartFixes()
+      simple ? null : getPartFixes(),
+      simple ? null : getRootDictionary()
     ]).then(function (results) {
       if (token !== wordPopToken || pop.hidden) return;
       var words = results[0];
@@ -4533,7 +4542,7 @@
       var sarfBtn = popSarf
         ? "<button type=\"button\" class=\"wpop-sarf\" lang=\"ur\">\u0635\u0631\u0641</button>"
         : "";
-      pop.innerHTML = head(sarfBtn) + translit + meaning + parts;
+      pop.innerHTML = head(sarfBtn) + translit + meaning + parts + (simple ? "" : rootStripHtml(segs));
       positionWordPopover(pop, wordEl);
     });
   }
@@ -4718,6 +4727,210 @@
       renderSarfSheet(sarfSheetEl.state, all[st.key] || {});
       if (!sarfSheetEl.open) sarfSheetEl.showModal();
       sarfSheetEl.scrollTop = 0;
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* مادّہ: a word's root, from the Urdu root dictionary (قرآنی مادّوں کی  */
+  /* لغت, Muhammad Rizwan Zubair) in asset/roots.json, built by           */
+  /* scripts/build-root-dictionary.js. A gold tag under each word-by-word */
+  /* cell, a strip under the grammar parts; either opens the full entry.  */
+  /* ------------------------------------------------------------------ */
+
+  var ROOTS_SOURCE_URL = "https://www.rizwanzubair.net/quran-arabic-grammar/quranic-root-words";
+  // root -> [Quran words, short meaning, longer meaning, full entry]
+  var rootDict = null;
+  var rootDictPending = null;
+  var rootSheetEl = null;
+  // On unless switched off in settings; off, no tag or strip shows and nothing is fetched.
+  var ROOTS_PREF_KEY = "mq_pref_roots";
+
+  function rootsEnabled() {
+    return store.get(ROOTS_PREF_KEY) !== "false";
+  }
+
+  function getRootDictionary() {
+    if (!rootsEnabled()) return Promise.resolve(null);
+    if (rootDict) return Promise.resolve(rootDict);
+    if (rootDictPending) return rootDictPending;
+    rootDictPending = fetch("asset/roots.json").then(function (res) {
+      return res.ok ? res.json() : {};
+    }).catch(function () { return {}; }).then(function (map) {
+      rootDict = map;
+      return map;
+    });
+    return rootDictPending;
+  }
+
+  /** The word's root when the dictionary has an entry for it (ٱللَّهِ → أله). */
+  function wordRoot(segs) {
+    var seg = segs && segs.filter(function (s) { return s[5]; })[0];
+    return seg && rootsEnabled() && rootDict && rootDict[seg[5]] ? seg[5] : "";
+  }
+
+  /** The root as the dictionary heads it (ک ت ب), in Urdu letters rather than the corpus's ك. */
+  function rootLetters(root) {
+    var head = /\x01h([^\x02]*)\x02/.exec(rootDict[root][3]);
+    return head ? head[1].trim() : root.split("").join(" ");
+  }
+
+  /** The gold tag under a word-by-word cell: its root and a few words of meaning. */
+  function rootTagHtml(root) {
+    return "<button type=\"button\" class=\"root-tag\" data-root=\"" + escapeHtml(root) + "\" lang=\"ur\">" +
+      "<span class=\"root-tag-ar\" lang=\"ar\">" + escapeHtml(rootLetters(root)) + "</span>" +
+      "<span class=\"root-tag-ur\">" + escapeHtml(rootDict[root][1]) + "</span></button>";
+  }
+
+  /** The strip under a word's grammar parts: its root, its first meaning, the full entry. */
+  function rootStripHtml(segs) {
+    var root = wordRoot(segs);
+    if (!root) return "";
+    var r = rootDict[root];
+    return "<div class=\"root-strip\" lang=\"ur\" dir=\"rtl\">" +
+      "<div class=\"root-strip-head\"><span class=\"root-strip-ar\" lang=\"ar\">" + escapeHtml(rootLetters(root)) + "</span>" +
+        "<span class=\"root-strip-k\">مادّہ · قرآن میں ×" + r[0] + "</span></div>" +
+      "<div class=\"root-strip-ur\">" + escapeHtml(r[2]) + "</div>" +
+      "<button type=\"button\" class=\"root-more\" data-root=\"" + escapeHtml(root) + "\">پوری تفصیل</button>" +
+      "</div>";
+  }
+
+  /*
+   * An entry as a table of boxes, one per word the root makes: the word and its type on one
+   * side, its meaning and Urdu notes on the other, its ayat underneath. Each line of an entry
+   * is "word: meaning"; a line that also defines a second word after "؛" (اَرَابَ …؛ مُرِيْبٌ …)
+   * gets a box for each. A line with no ":" keeps one full-width box, and a line that is only
+   * an Urdu note (اردو میں اس مادے سے …, a verse of Iqbal) goes under the table.
+   */
+  var ROOT_PIECE = /\x01([a-z])([^\x02]*)\x02|\((?:[^()\x01]|\x01[a-z][^\x02]*\x02)*\)|\[[^\]\x01]*\]|[^\x01([]+|[\s\S]/g;
+  // "؛" then a word (with its plural, and a bracketed note) and the ":" that defines it.
+  var ROOT_NEXT_WORD = /؛\s*(?=(?:\x01[as][^\x02]*\x02\s*)+(?:\((?:[^()\x01]|\x01[a-z][^\x02]*\x02)*\)\s*)?:)/;
+
+  function rootPieces(text) {
+    var out = [];
+    text.replace(ROOT_PIECE, function (m, kind, inner) {
+      out.push(kind ? { k: kind, t: inner } : { k: "", t: m });
+    });
+    return out;
+  }
+
+  function rootRich(text) {
+    return escapeHtml(text).replace(/\x01([a-z])/g, "<span class=\"rd-$1\">").replace(/\x02/g, "</span>");
+  }
+
+  /** Where a line's word ends: its first ":" outside marked pieces and brackets, or -1. */
+  function rootLineColon(line) {
+    var depth = 0;
+    var inPiece = false;
+    for (var i = 0; i < line.length; i++) {
+      var c = line[i];
+      if (c === "\x01") inPiece = true;
+      else if (c === "\x02") inPiece = false;
+      else if (!inPiece && c === "(") depth++;
+      else if (!inPiece && c === ")") depth = Math.max(0, depth - 1);
+      else if (!inPiece && !depth && c === ":") return i;
+    }
+    return -1;
+  }
+
+  /** One box: { word, type, meaning, notes[], ayat[[ayah, ref]] }, as HTML. */
+  function rootRowParts(head, body) {
+    var word = "";
+    var types = [];
+    rootPieces(head).forEach(function (p) {
+      if (p.k === "h") return;
+      if (p.k === "v") types.push("<span class=\"rs-bab\">" + escapeHtml(/رباعی/.test(p.t) ? p.t : "باب " + p.t) + "</span>");
+      else if (p.k === "a" || p.k === "s") word += rootRich("\x01" + p.k + p.t + "\x02");
+      else if (/^\[/.test(p.t)) word += "<span class=\"rd-a\">" + escapeHtml(p.t.slice(1, -1)) + "</span>";
+      else if (/^\(/.test(p.t)) types.push(rootRich(p.t.slice(1, -1)));
+      else if (/[ء-ۿ]/.test(p.t)) types.push(escapeHtml(p.t.trim()));
+    });
+    var meaning = "";
+    var notes = [];
+    var ayat = [];
+    rootPieces(body).forEach(function (p) {
+      if (p.k === "q") ayat.push([p.t, ""]);
+      else if (p.k === "r" && ayat.length) ayat[ayat.length - 1][1] = p.t.replace(/[()]/g, "").trim();
+      else if (p.k === "u") notes.push(escapeHtml(p.t.replace(/^\(|\)$/g, "")));
+      // A bracket can hold a marked word of its own: (\x01aأَبُو الْخَيْرِ\x02).
+      else meaning += rootRich(p.k ? "\x01" + p.k + p.t + "\x02" : p.t);
+    });
+    // Pulling the notes and ayat out leaves their commas and semicolons behind.
+    meaning = meaning.replace(/\s+/g, " ")
+      .replace(/\s+([؛،۔])/g, "$1")
+      .replace(/([؛،])(?:\s*[؛،])+/g, "$1")
+      .replace(/۔\s*[؛،]/g, "۔")
+      .replace(/^[\s؛،:۔]+|[\s؛،:]+$/g, "");
+    return { word: word, type: types.join(" · "), meaning: meaning, notes: notes, ayat: ayat };
+  }
+
+  function rootRowHtml(row) {
+    var side = row.word || row.type
+      ? "<div class=\"rs-word\"><span lang=\"ar\">" + row.word + "</span>" +
+          (row.type ? "<span class=\"rs-type\">" + row.type + "</span>" : "") + "</div>"
+      : "";
+    return "<div class=\"rs-row\"><div class=\"rs-main" + (side ? "" : " rs-wide") + "\">" + side +
+        "<div class=\"rs-mean\">" + (row.meaning ? "<div>" + row.meaning + "</div>" : "") +
+          row.notes.map(function (n) { return "<div class=\"rs-ur\">" + n + "</div>"; }).join("") +
+        "</div></div>" +
+      row.ayat.map(function (a) {
+        return "<div class=\"rs-ayah\"><span class=\"rd-q\" lang=\"ar\">" + escapeHtml(a[0]) + "</span>" +
+          (a[1] ? "<span class=\"rs-ref\">" + escapeHtml(a[1]) + "</span>" : "") + "</div>";
+      }).join("") + "</div>";
+  }
+
+  function rootEntryHtml(entry) {
+    var rows = [];
+    var tail = [];
+    entry.split("\n").forEach(function (line) {
+      var pieces = rootPieces(line).filter(function (p) { return p.k ? p.k !== "h" : p.t.trim(); });
+      if (!pieces.length) return;
+      if (pieces.every(function (p) { return p.k === "u"; })) {
+        tail.push("<p class=\"rs-note\">" + escapeHtml(pieces.map(function (p) { return p.t; }).join(" ")) + "</p>");
+        return;
+      }
+      var rest = line;
+      // A line that is only the root and a note ("(ثلاثی مجرد استعمال نہیں ہوتا)") has no ":".
+      if (rootLineColon(rest) === -1) return rows.push(rootRowParts("", rest));
+      while (rest) {
+        var at = rootLineColon(rest);
+        if (at === -1) break;
+        var body = rest.slice(at + 1);
+        var next = ROOT_NEXT_WORD.exec(body);
+        rows.push(rootRowParts(rest.slice(0, at), next ? body.slice(0, next.index) : body));
+        rest = next ? body.slice(next.index + next[0].length) : "";
+      }
+    });
+    return "<div class=\"rs-cols\" aria-hidden=\"true\"><span>لفظ</span><span>معنی</span></div>" +
+      rows.map(rootRowHtml).join("") + tail.join("");
+  }
+
+  function openRootSheet(root) {
+    getRootDictionary().then(function (dict) {
+      var r = dict && dict[root];
+      if (!r) return;
+      if (!rootSheetEl) {
+        rootSheetEl = document.createElement("dialog");
+        rootSheetEl.id = "root-sheet";
+        rootSheetEl.dir = "rtl";
+        rootSheetEl.addEventListener("click", function (e) {
+          // A tap on the dimmed page around the sheet lands on the dialog itself.
+          if (e.target === rootSheetEl || e.target.closest(".sarf-close")) rootSheetEl.close();
+        });
+        document.body.appendChild(rootSheetEl);
+      }
+      hideWordPopover();
+      rootSheetEl.innerHTML =
+        "<div class=\"sarf-grab\" aria-hidden=\"true\"></div>" +
+        "<div class=\"sarf-head\">" +
+          "<span class=\"root-sheet-ar\" lang=\"ar\">" + escapeHtml(rootLetters(root)) + "</span>" +
+          "<button type=\"button\" class=\"sarf-close\" aria-label=\"" + i18n("settings.close") + "\">✕</button>" +
+        "</div>" +
+        "<div class=\"sarf-meta\" lang=\"ur\">مادّہ · قرآن میں ×" + r[0] + "</div>" +
+        "<div class=\"root-entry\" lang=\"ur\">" + rootEntryHtml(r[3]) + "</div>" +
+        "<p class=\"root-source\" dir=\"ltr\"><a href=\"" + ROOTS_SOURCE_URL + "\" target=\"_blank\" rel=\"noopener\">" +
+          "قرآنی مادّوں کی لغت — Muhammad Rizwan Zubair</a></p>";
+      if (!rootSheetEl.open) rootSheetEl.showModal();
+      rootSheetEl.scrollTop = 0;
     });
   }
 
@@ -4968,6 +5181,11 @@
       openSarfSheet();
       return;
     }
+    var rootBtn = e.target.closest(".root-tag, .root-more");
+    if (rootBtn) {
+      openRootSheet(rootBtn.dataset.root);
+      return;
+    }
     var wordEl = e.target.closest(".ayah-word");
     if (wordEl) {
       openWordFromElement(wordEl);
@@ -5074,6 +5292,7 @@
   var prefReportFlag = document.getElementById("pref-report-flag");
   var ayahWordsGroup = document.getElementById("ayah-words-group");
   var prefWordSound = document.getElementById("pref-word-sound");
+  var prefRoots = document.getElementById("pref-roots");
   var prefAyahGlossSwitch = document.getElementById("pref-ayah-gloss-switch");
   var aiPromptRow = document.getElementById("ai-prompt-row");
   var timingEditorRow = document.getElementById("timing-editor-row");
@@ -5266,6 +5485,7 @@
     if (prefReportFlag) prefReportFlag.checked = reportFlagEnabled();
     syncAyahWordsUI();
     if (prefWordSound) prefWordSound.checked = wordSoundOnTap();
+    if (prefRoots) prefRoots.checked = rootsEnabled();
     if (prefAyahGlossSwitch) prefAyahGlossSwitch.checked = ayahGlossSwitchEnabled();
     if (prefAiPrompt) prefAiPrompt.checked = aiPromptEnabled();
     if (prefTimingEditor) prefTimingEditor.checked = timingEditorEnabled();
@@ -5371,6 +5591,13 @@
       if (level !== "off") setWordMeaningsSimple(level === "simple");
       syncWordMeaningsUI();
       renderTable();
+    });
+  }
+
+  if (prefRoots) {
+    prefRoots.addEventListener("change", function () {
+      store.set(ROOTS_PREF_KEY, this.checked ? "true" : "false");
+      renderTable(); // tags and strips come or go with the ayat redrawn
     });
   }
 

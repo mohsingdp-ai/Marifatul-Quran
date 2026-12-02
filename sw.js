@@ -153,8 +153,11 @@ const STATIC = [
   "./icon-512.png"
 ];
 
-/** Every para's word meanings and translation, so the quiz works offline on any para (~5.7 MB). */
-const QUIZ_DATA = [];
+/**
+ * Every para's word meanings and translation, so the quiz works offline on any para (~5.7 MB),
+ * and the root dictionary (~2 MB) so a root opens offline too.
+ */
+const QUIZ_DATA = ["./asset/roots.json"];
 for (let p = 1; p <= 30; p++) {
   QUIZ_DATA.push("./asset/word-meanings/para-" + p + ".json", "./asset/translations/maududi/para-" + p + ".json");
 }
