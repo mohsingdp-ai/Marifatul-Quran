@@ -163,7 +163,8 @@ async function main() {
         const error = errors[k + "|" + (i + 1)];
         if (error) { w[2] = error; corrected++; return; }
         // "اورنہ" -> "اور نہ". ponytail: would also split a real word like اوراق; none in the data yet.
-        if (w[2]) { w[2] = w[2].replace(/(^|\s)اور(?=[؀-ۿ])/g, "$1اور "); return; }
+        // Emphatic لَ: quran.com's "البتہ" reads as "however" today, so "یقیناً".
+        if (w[2]) { w[2] = w[2].replace(/(^|\s)اور(?=[؀-ۿ])/g, "$1اور ").replace(/(^|\s)البتہ(?=\s|$)/g, "$1یقیناً"); return; }
         w[2] = corpusGloss((morph[k] || [])[i]);
         if (w[2]) { filled++; return; }
         w[2] = fixes[k + "|" + (i + 1)] || "";

@@ -154,7 +154,8 @@ function sourceTriple(w, key, i, segs, fixes) {
   const raw = ((w.translation && w.translation.text) || "")
     .replace(/\s+/g, " ")
     .replace(/^[\s,،]+|[\s,،]+$/g, "")
-    .replace(/(^|\s)اور(?=[؀-ۿ])/g, "$1اور ");
+    .replace(/(^|\s)اور(?=[؀-ۿ])/g, "$1اور ")
+    .replace(/(^|\s)البتہ(?=\s|$)/g, "$1یقیناً");
   return [
     w.text_uthmani || "",
     (w.transliteration && w.transliteration.text) || "",
