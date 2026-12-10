@@ -11,7 +11,9 @@
  * stem wording from morphology-labels.js and stem-meanings.json. Words where that would
  * read badly (a verb, an attached pronoun) are left blank for word-gloss-fixes.csv. The sheet
  * fills only those: wherever quran.com has a gloss, the app shows quran.com's wording, except
- * where quran-com-gloss-fixes.csv corrects a real quran.com mistake (a typo, a missing word).
+ * where quran-com-gloss-fixes.csv corrects it: a real quran.com mistake (a typo, a missing word),
+ * or wording from the old hand-checked sheet that Jev judged over 70% likely to fit better,
+ * twice: once with the ayah alone, once also shown quran.com's English word-by-word meaning.
  *
  * Run:  node scripts/build-word-meanings.js
  * Out:  asset/word-meanings/para-<1..30>.json, keyed "<surah>:<ayah>", one [text, translit,
