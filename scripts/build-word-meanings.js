@@ -10,7 +10,8 @@
  * neighbour). Those are filled from the Quranic Arabic Corpus pieces: particle, affix and
  * stem wording from morphology-labels.js and stem-meanings.json. Words where that would
  * read badly (a verb, an attached pronoun) are left blank for word-gloss-fixes.csv. The sheet
- * fills only those: wherever quran.com has a gloss, the app shows quran.com's wording.
+ * fills only those: wherever quran.com has a gloss, the app shows quran.com's wording, except
+ * where quran-com-gloss-fixes.csv corrects a real quran.com mistake (a typo, a missing word).
  *
  * Run:  node scripts/build-word-meanings.js
  * Out:  asset/word-meanings/para-<1..30>.json, keyed "<surah>:<ayah>", one [text, translit,
@@ -25,14 +26,15 @@ const CACHE_DIR = path.join(ROOT, ".cache", "urdu-wbw");
 const OUT_DIR = path.join(ROOT, "asset", "word-meanings");
 const MORPH_DIR = path.join(ROOT, "asset", "morphology");
 const FIXES = path.join(ROOT, "word-gloss-fixes.csv");
+const ERRORS = path.join(ROOT, "quran-com-gloss-fixes.csv");
 const LABELS = require("../morphology-labels.js").MQ_MORPH_UR;
 const STEMS = JSON.parse(fs.readFileSync(path.join(ROOT, "stem-meanings.json"), "utf8"));
 
-/** "<surah>:<ayah>|<word_no>" -> Urdu, from the hand-checked CSV. */
-function readFixes() {
-  if (!fs.existsSync(FIXES)) return {};
+/** "<surah>:<ayah>|<word_no>" -> Urdu, from a fixes CSV (para,ayah,word_no,arabic,translit,urdu). */
+function readFixes(file) {
+  if (!fs.existsSync(file)) return {};
   const out = {};
-  fs.readFileSync(FIXES, "utf8").split(/\r?\n/).slice(1).forEach(function (line) {
+  fs.readFileSync(file, "utf8").split(/\r?\n/).slice(1).forEach(function (line) {
     const c = line.split(",");
     const urdu = (c.slice(5).join(",") || "").trim();
     if (urdu) out[c[1] + "|" + c[2]] = urdu;
@@ -147,7 +149,9 @@ async function main() {
     });
   });
 
-  const fixes = readFixes();
+  const fixes = readFixes(FIXES);
+  const errors = readFixes(ERRORS);
+  let corrected = 0;
   const blanks = [];
   let filled = 0;
   let fixed = 0;
@@ -156,6 +160,8 @@ async function main() {
     byPara[para].forEach(function (k) {
       (ayat[k] || []).forEach(function (w, i) {
         // quran.com's wording wins; the sheet only fills a word quran.com and the corpus leave blank.
+        const error = errors[k + "|" + (i + 1)];
+        if (error) { w[2] = error; corrected++; return; }
         // "اورنہ" -> "اور نہ". ponytail: would also split a real word like اوراق; none in the data yet.
         if (w[2]) { w[2] = w[2].replace(/(^|\s)اور(?=[؀-ۿ])/g, "$1اور "); return; }
         w[2] = corpusGloss((morph[k] || [])[i]);
@@ -194,6 +200,7 @@ async function main() {
   console.log("total size:      " + (totalBytes / 1048576).toFixed(2) + " MB uncompressed");
   console.log("from corpus:     " + filled);
   console.log("from fixes csv:  " + fixed);
+  console.log("quran.com fixed: " + corrected);
   console.log("still blank:     " + blanks.length + (blanks.length ? "  (add to " + path.basename(FIXES) + ")" : ""));
   blanks.forEach(function (b) { console.log("  " + b); });
 }

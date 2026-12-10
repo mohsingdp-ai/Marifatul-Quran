@@ -26,14 +26,15 @@ const OUT_DIR = path.join(ROOT, "asset", "word-meanings");
 const CACHE_DIR = path.join(ROOT, ".cache", "urdu-wbw");
 const MORPH_DIR = path.join(ROOT, "asset", "morphology");
 const FIXES = path.join(ROOT, "word-gloss-fixes.csv");
+const ERRORS = path.join(ROOT, "quran-com-gloss-fixes.csv");
 const LABELS = require("../morphology-labels.js").MQ_MORPH_UR;
 const { INDOPAK_PLAIN_SIGNS, indoPakPlainWords } = require("../indopak-plain.js");
 const STEMS = JSON.parse(fs.readFileSync(path.join(ROOT, "stem-meanings.json"), "utf8"));
 
-function readFixes() {
-  if (!fs.existsSync(FIXES)) return {};
+function readFixes(file) {
+  if (!fs.existsSync(file)) return {};
   const out = {};
-  fs.readFileSync(FIXES, "utf8").split(/\r?\n/).slice(1).forEach(function (line) {
+  fs.readFileSync(file, "utf8").split(/\r?\n/).slice(1).forEach(function (line) {
     const c = line.split(",");
     const urdu = (c.slice(5).join(",") || "").trim();
     if (urdu) out[c[1] + "|" + c[2]] = urdu;
@@ -148,7 +149,8 @@ function oneEditApart(a, b) {
 
 /** One source word as the build stored it, with fixes and corpus gloss overlay applied. */
 function sourceTriple(w, key, i, segs, fixes) {
-  const fix = fixes[key + "|" + (i + 1)];
+  const fix = fixes.blank[key + "|" + (i + 1)];
+  const error = fixes.error[key + "|" + (i + 1)];
   const raw = ((w.translation && w.translation.text) || "")
     .replace(/\s+/g, " ")
     .replace(/^[\s,،]+|[\s,،]+$/g, "")
@@ -156,7 +158,7 @@ function sourceTriple(w, key, i, segs, fixes) {
   return [
     w.text_uthmani || "",
     (w.transliteration && w.transliteration.text) || "",
-    raw || corpusGloss(segs && segs[i]) || fix || ""
+    error || raw || corpusGloss(segs && segs[i]) || fix || ""
   ];
 }
 
@@ -194,7 +196,7 @@ async function main() {
     files[p] = JSON.parse(fs.readFileSync(f, "utf8"));
   }
 
-  const fixes = readFixes();
+  const fixes = { blank: readFixes(FIXES), error: readFixes(ERRORS) };
   const morphFiles = {};
   function morphOf(p) {
     if (morphFiles[p]) return morphFiles[p];
