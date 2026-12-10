@@ -928,11 +928,12 @@
    * per para, which is not what someone who just wants to listen is after — so the ayat
    * stay plain text until this is switched on in settings.
    */
+  // Admin only for now: a user reads every word-meaning setting as off.
   var WORD_MEANINGS_PREF_KEY = "mq_pref_word_meanings";
 
   function wordMeaningsEnabled() {
     try {
-      return store.get(WORD_MEANINGS_PREF_KEY) === "true";
+      return isAdmin() && store.get(WORD_MEANINGS_PREF_KEY) === "true";
     } catch (e) {
       return false;
     }
@@ -974,7 +975,7 @@
 
   function wordGlossEnabled() {
     try {
-      return store.get(WORD_GLOSS_PREF_KEY) === "true" && !wordTableEnabled();
+      return isAdmin() && store.get(WORD_GLOSS_PREF_KEY) === "true" && !wordTableEnabled();
     } catch (e) {
       return false;
     }
@@ -994,7 +995,7 @@
 
   function ayahGlossSwitchEnabled() {
     try {
-      return store.get(AYAH_GLOSS_SWITCH_PREF_KEY) === "true";
+      return isAdmin() && store.get(AYAH_GLOSS_SWITCH_PREF_KEY) === "true";
     } catch (e) {
       return false;
     }
@@ -1034,7 +1035,7 @@
 
   function wordTableEnabled() {
     try {
-      return store.get(WORD_TABLE_PREF_KEY) === "true";
+      return isAdmin() && store.get(WORD_TABLE_PREF_KEY) === "true";
     } catch (e) {
       return false;
     }
@@ -5254,6 +5255,7 @@
   var roleUserBtn = document.getElementById("role-user-btn");
   var roleAdminBtn = document.getElementById("role-admin-btn");
   var roleBadge = document.getElementById("role-badge");
+  var wordMeaningsRow = document.getElementById("word-meanings-row");
   var userStatsRow = document.getElementById("user-stats-row");
   var userStatsEl = document.getElementById("user-stats");
   var userStats = null; // last /stats reply, redrawn on language switch
@@ -5283,6 +5285,7 @@
       userStatsEl.textContent = i18n("settings.userStatsFailed");
     });
   }
+  var glossSwitchRow = document.getElementById("gloss-switch-row");
   var prefMediaNotif = document.getElementById("pref-media-notification");
   var wordMeaningsGroup = document.getElementById("word-meanings-group");
   var prefTranslation = document.getElementById("pref-translation");
@@ -5492,8 +5495,10 @@
     roleAdminBtn.classList.toggle("active", admin);
     roleBadge.textContent = i18n(admin ? "settings.roleAdmin" : "settings.roleUser");
     roleBadge.className = "settings-role-badge" + (admin ? " admin" : "");
+    wordMeaningsRow.hidden = !admin;
     userStatsRow.hidden = !admin;
     if (admin) loadUserStats();
+    glossSwitchRow.hidden = !admin;
     if (aiPromptRow) aiPromptRow.hidden = !admin;
     if (timingEditorRow) timingEditorRow.hidden = !timingEditorAvailable();
     var mode = getPlaybackMode();
