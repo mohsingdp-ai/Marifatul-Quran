@@ -156,7 +156,7 @@ function sourceTriple(w, key, i, segs, fixes) {
   return [
     w.text_uthmani || "",
     (w.transliteration && w.transliteration.text) || "",
-    fix || raw || corpusGloss(segs && segs[i])
+    raw || corpusGloss(segs && segs[i]) || fix || ""
   ];
 }
 
@@ -310,6 +310,7 @@ async function main() {
     for (const s of liveSample) {
       const url = "https://api.quran.com/api/v4/verses/by_key/" + s.key +
         "?words=true&word_fields=text_uthmani,translation&language=ur";
+      const j = await getJson(url);
       const morph = morphOf(keyToPara[s.key] || 1);
       const segs = morph && morph[s.key];
       const live = sourceWords(j.verse, s.key, segs, fixes);

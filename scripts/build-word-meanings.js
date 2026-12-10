@@ -9,8 +9,8 @@
  * quran.com leaves some words blank (mostly مِن, مَا, ذٰلِكَ — their meaning folded into a
  * neighbour). Those are filled from the Quranic Arabic Corpus pieces: particle, affix and
  * stem wording from morphology-labels.js and stem-meanings.json. Words where that would
- * read badly (a verb, an attached pronoun) are left blank for word-gloss-fixes.csv, whose
- * Urdu column wins over everything — add a row there to correct any bad gloss.
+ * read badly (a verb, an attached pronoun) are left blank for word-gloss-fixes.csv. The sheet
+ * fills only those: wherever quran.com has a gloss, the app shows quran.com's wording.
  *
  * Run:  node scripts/build-word-meanings.js
  * Out:  asset/word-meanings/para-<1..30>.json, keyed "<surah>:<ayah>", one [text, translit,
@@ -155,20 +155,14 @@ async function main() {
     const morph = JSON.parse(fs.readFileSync(path.join(MORPH_DIR, "para-" + para + ".json"), "utf8"));
     byPara[para].forEach(function (k) {
       (ayat[k] || []).forEach(function (w, i) {
-        const fix = fixes[k + "|" + (i + 1)];
-        if (fix) {
-          w[2] = fix;
-          fixed++;
-        } else {
-          if (!w[2]) {
-            w[2] = corpusGloss((morph[k] || [])[i]);
-            if (w[2]) filled++;
-            else blanks.push([para, k, i + 1, w[0], w[1]].join(","));
-          }
-          // "اورنہ" -> "اور نہ". Not on fixes: they are hand-checked and may hold a real
-          // word like اوراق. ponytail: would split such a word in a quran.com gloss.
-          w[2] = w[2].replace(/(^|\s)اور(?=[؀-ۿ])/g, "$1اور ");
-        }
+        // quran.com's wording wins; the sheet only fills a word quran.com and the corpus leave blank.
+        // "اورنہ" -> "اور نہ". ponytail: would also split a real word like اوراق; none in the data yet.
+        if (w[2]) { w[2] = w[2].replace(/(^|\s)اور(?=[؀-ۿ])/g, "$1اور "); return; }
+        w[2] = corpusGloss((morph[k] || [])[i]);
+        if (w[2]) { filled++; return; }
+        w[2] = fixes[k + "|" + (i + 1)] || "";
+        if (w[2]) fixed++;
+        else blanks.push([para, k, i + 1, w[0], w[1]].join(","));
       });
     });
   });

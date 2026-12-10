@@ -29,7 +29,11 @@ const URDU_OK = new Set([
   // أَرْهَقَ: the glosses each paraphrase one ayah (چھا جانا, چڑھانا); سختی میں ڈالنا is the sense.
   "رهق|VF4",
   // أَثَرَ: its one use (74:24 يُؤْثَرُ) is glossed by the phrase, not the verb; نقل کرنا is the sense.
-  "أثر|VF1"
+  "أثر|VF1",
+  // The app shows quran.com's own glosses as they are (no fixes sheet), and for these it glosses
+  // the phrase or the ayah's sense, or has a slip (بھٹرکتی, پھیلا for پھسلا); ours keeps the verb's sense.
+  "أسف|VF4", "أوب|VF2", "جمح|VF1", "حرق|VF8", "حفو|VF4", "ردي|VF5", "رقب|VF5", "زلق|VF4", "زيل|VF1", "سبت|VF1", "عرو|VF8", "غشو|VF2", "فيأ|VF5", "قرب|VF2", "قلل|VF2",
+  "كفل|VF2", "لحد|VF4", "لظي|VF5", "ليت|VF1", "نشز|VF4", "نوأ|VF1", "وتر|VF1"
 ]);
 
 function needles(ur) {
