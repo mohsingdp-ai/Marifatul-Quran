@@ -1115,8 +1115,9 @@
         var text = w.firstChild.nodeValue;
         var hit = findWordMeaning(list, text, Number(w.dataset.w));
         w.querySelector(".ayah-gloss").textContent = (hit && hit.translation && hit.translation.text) || "";
-        var root = wordRoot(findWordSegments(morphWords, Number(w.dataset.w), text));
-        if (root && !w.querySelector(".root-tag")) w.insertAdjacentHTML("beforeend", rootTagHtml(root));
+        var segs = findWordSegments(morphWords, Number(w.dataset.w), text);
+        var root = wordRoot(segs);
+        if (root && !w.querySelector(".root-tag")) w.insertAdjacentHTML("beforeend", rootTagHtml(root, segs));
       });
       sizeGlossCells(item);
     });
@@ -4352,7 +4353,7 @@
       if (e.target.closest(".wpop-sound")) playPopWordSound();
       if (e.target.closest(".wpop-sarf")) openSarfSheet();
       var more = e.target.closest(".root-more");
-      if (more) openRootSheet(more.dataset.root);
+      if (more) openRootSheet(more.dataset.root, Number(more.dataset.row));
     });
     document.body.appendChild(wordPopoverEl);
     return wordPopoverEl;
@@ -4762,9 +4763,13 @@
     return rootDictPending;
   }
 
+  function wordRootSeg(segs) {
+    return segs && segs.filter(function (s) { return s[5]; })[0];
+  }
+
   /** The word's root when the dictionary has an entry for it (ٱللَّهِ → أله). */
   function wordRoot(segs) {
-    var seg = segs && segs.filter(function (s) { return s[5]; })[0];
+    var seg = wordRootSeg(segs);
     return seg && rootsEnabled() && rootDict && rootDict[seg[5]] ? seg[5] : "";
   }
 
@@ -4774,11 +4779,13 @@
     return head ? head[1].trim() : root.split("").join(" ");
   }
 
-  /** The gold tag under a word-by-word cell: its root and a few words of meaning. */
-  function rootTagHtml(root) {
-    return "<button type=\"button\" class=\"root-tag\" data-root=\"" + escapeHtml(root) + "\" lang=\"ur\">" +
+  /** The gold tag under a word-by-word cell: its root and a few words of its own meaning. */
+  function rootTagHtml(root, segs) {
+    var own = rootMeaningFor(root, wordRootSeg(segs)).split(/[،؛(:]/)[0].trim();
+    return "<button type=\"button\" class=\"root-tag\" data-root=\"" + escapeHtml(root) + "\" data-row=\"" +
+      rootRowFor(root, wordRootSeg(segs)) + "\" lang=\"ur\">" +
       "<span class=\"root-tag-ar\" lang=\"ar\">" + escapeHtml(rootLetters(root)) + "</span>" +
-      "<span class=\"root-tag-ur\">" + escapeHtml(rootDict[root][1]) + "</span></button>";
+      "<span class=\"root-tag-ur\">" + (own || escapeHtml(rootDict[root][1])) + "</span></button>";
   }
 
   /** The strip under a word's grammar parts: its root, its first meaning, the full entry. */
@@ -4789,8 +4796,9 @@
     return "<div class=\"root-strip\" lang=\"ur\" dir=\"rtl\">" +
       "<div class=\"root-strip-head\"><span class=\"root-strip-ar\" lang=\"ar\">" + escapeHtml(rootLetters(root)) + "</span>" +
         "<span class=\"root-strip-k\">مادّہ · قرآن میں ×" + r[0] + "</span></div>" +
-      "<div class=\"root-strip-ur\">" + escapeHtml(r[2]) + "</div>" +
-      "<button type=\"button\" class=\"root-more\" data-root=\"" + escapeHtml(root) + "\">پوری تفصیل</button>" +
+      "<div class=\"root-strip-ur\">" + (rootMeaningFor(root, wordRootSeg(segs)) || escapeHtml(r[2])) + "</div>" +
+      "<button type=\"button\" class=\"root-more\" data-root=\"" + escapeHtml(root) + "\" data-row=\"" +
+        rootRowFor(root, wordRootSeg(segs)) + "\">پوری تفصیل</button>" +
       "</div>";
   }
 
@@ -4863,12 +4871,12 @@
     return { word: word, type: types.join(" · "), meaning: meaning, notes: notes, ayat: ayat };
   }
 
-  function rootRowHtml(row) {
+  function rootRowHtml(row, mine) {
     var side = row.word || row.type
       ? "<div class=\"rs-word\"><span lang=\"ar\">" + row.word + "</span>" +
           (row.type ? "<span class=\"rs-type\">" + row.type + "</span>" : "") + "</div>"
       : "";
-    return "<div class=\"rs-row\"><div class=\"rs-main" + (side ? "" : " rs-wide") + "\">" + side +
+    return "<div class=\"rs-row" + (mine ? " rs-mine" : "") + "\"><div class=\"rs-main" + (side ? "" : " rs-wide") + "\">" + side +
         "<div class=\"rs-mean\">" + (row.meaning ? "<div>" + row.meaning + "</div>" : "") +
           row.notes.map(function (n) { return "<div class=\"rs-ur\">" + n + "</div>"; }).join("") +
         "</div></div>" +
@@ -4878,7 +4886,8 @@
       }).join("") + "</div>";
   }
 
-  function rootEntryHtml(entry) {
+  /** An entry's boxes and the Urdu-only notes that go under them. */
+  function rootRows(entry) {
     var rows = [];
     var tail = [];
     entry.split("\n").forEach(function (line) {
@@ -4900,11 +4909,58 @@
         rest = next ? body.slice(next.index + next[0].length) : "";
       }
     });
-    return "<div class=\"rs-cols\" aria-hidden=\"true\"><span>لفظ</span><span>معنی</span></div>" +
-      rows.map(rootRowHtml).join("") + tail.join("");
+    return { rows: rows, tail: tail };
   }
 
-  function openRootSheet(root) {
+  /** The entry as boxes; box `mine` (the tapped word's) is marked. */
+  function rootEntryHtml(entry, mine) {
+    var e = rootRows(entry);
+    return "<div class=\"rs-cols\" aria-hidden=\"true\"><span>لفظ</span><span>معنی</span></div>" +
+      e.rows.map(function (r, i) { return rootRowHtml(r, i === mine); }).join("") + e.tail.join("");
+  }
+
+  /** Bare letters, so تَّكَاثُرُ and تَكَاثُرًا compare equal. */
+  function rootSkeleton(t) {
+    return t.replace(/<[^>]+>/g, "").replace(/[أإآٱٰ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+      .replace(/[^ء-ي\s]/g, "").split(/\s+/).map(function (w) { return w.replace(/ا$/, ""); });
+  }
+
+  /**
+   * The meaning of this word's own box in its root's entry, not the root's first meaning:
+   * التَّكَاثُرُ gets تفاعل's "کثرت میں ایک دوسرے سے آگے بڑھنے کا مقابلہ کرنا", not كَثُرَ's.
+   * A box whose word has the same letters wins, then one of the same باب; else "" (first meaning).
+   */
+  var rootMeaningCache = {};
+  function rootMeaningFor(root, seg) {
+    var at = rootRowFor(root, seg);
+    return at > 0 ? rootRows(rootDict[root][3]).rows[at].meaning.replace(/<[^>]+>/g, "").split("۔")[0].trim() : "";
+  }
+
+  /** Which box of the root's entry is this word's, or -1. */
+  function rootRowFor(root, seg) {
+    var key = root + "|" + seg[0] + "|" + (seg[6] || "");
+    if (key in rootMeaningCache) return rootMeaningCache[key];
+    var rows = rootRows(rootDict[root][3]).rows;
+    var word = rootSkeleton(seg[0])[0];
+    var labels = window.MQ_MORPH_UR;
+    var derived = labels ? Object.keys(labels.verbForm).filter(function (f) { return f !== "VF1"; }) : [];
+    var babsOf = function (flags) {
+      return derived.filter(function (f) { return flags.indexOf(labels.verbForm[f]) !== -1; });
+    };
+    var babs = babsOf(String(seg[6] || "").split(",").map(function (f) { return labels && labels.verbForm[f]; }));
+    var rowBabs = function (r) {
+      return derived.filter(function (f) { return r.type.replace(/[()]/g, "").indexOf(labels.verbForm[f]) !== -1; });
+    };
+    // Same letters is not enough across ابواب: يَرَى (ثلاثی) is not أَرَى يُرِي (افعال).
+    var row = rows.filter(function (r) {
+      return rootSkeleton(r.word).indexOf(word) !== -1 && (babs.length || !rowBabs(r).length);
+    })[0] || rows.filter(function (r) {
+      return rowBabs(r).some(function (f) { return babs.indexOf(f) !== -1; });
+    })[0];
+    return (rootMeaningCache[key] = rows.indexOf(row));
+  }
+
+  function openRootSheet(root, mine) {
     getRootDictionary().then(function (dict) {
       var r = dict && dict[root];
       if (!r) return;
@@ -4926,11 +4982,13 @@
           "<button type=\"button\" class=\"sarf-close\" aria-label=\"" + i18n("settings.close") + "\">✕</button>" +
         "</div>" +
         "<div class=\"sarf-meta\" lang=\"ur\">مادّہ · قرآن میں ×" + r[0] + "</div>" +
-        "<div class=\"root-entry\" lang=\"ur\">" + rootEntryHtml(r[3]) + "</div>" +
+        "<div class=\"root-entry\" lang=\"ur\">" + rootEntryHtml(r[3], mine) + "</div>" +
         "<p class=\"root-source\" dir=\"ltr\"><a href=\"" + ROOTS_SOURCE_URL + "\" target=\"_blank\" rel=\"noopener\">" +
           "قرآنی مادّوں کی لغت — Muhammad Rizwan Zubair</a></p>";
       if (!rootSheetEl.open) rootSheetEl.showModal();
       rootSheetEl.scrollTop = 0;
+      var m = rootSheetEl.querySelector(".rs-mine");
+      if (m) m.scrollIntoView({ block: "center" });
     });
   }
 
@@ -5183,7 +5241,7 @@
     }
     var rootBtn = e.target.closest(".root-tag, .root-more");
     if (rootBtn) {
-      openRootSheet(rootBtn.dataset.root);
+      openRootSheet(rootBtn.dataset.root, Number(rootBtn.dataset.row));
       return;
     }
     var wordEl = e.target.closest(".ayah-word");

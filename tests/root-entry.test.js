@@ -9,12 +9,13 @@ const src = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
 const grab = (name) => src.match(new RegExp("function " + name + "\\([\\s\\S]*?\\n  }\\n"))[0];
 const line = (name) => src.match(new RegExp("var " + name + " = .*;\\n"))[0];
 const escapeHtml = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const { rootEntryHtml } = new Function("escapeHtml",
-  line("ROOT_PIECE") + line("ROOT_NEXT_WORD") +
-  ["rootPieces", "rootRich", "rootLineColon", "rootRowParts", "rootRowHtml", "rootEntryHtml"].map(grab).join("") +
-  "return { rootEntryHtml };")(escapeHtml);
-
 const roots = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "asset", "roots.json"), "utf8"));
+const window = { MQ_MORPH_UR: { verbForm: { VF3: "باب مفاعلہ", VF6: "باب تفاعل", VF4: "باب افعال" } } };
+const { rootEntryHtml, rootMeaningFor, rootRowFor } = new Function("escapeHtml", "rootDict", "window",
+  line("ROOT_PIECE") + line("ROOT_NEXT_WORD") + line("rootMeaningCache") +
+  ["rootPieces", "rootRich", "rootLineColon", "rootRowParts", "rootRowHtml", "rootRows", "rootEntryHtml",
+    "rootSkeleton", "rootMeaningFor", "rootRowFor"].map(grab).join("") +
+  "return { rootEntryHtml, rootMeaningFor, rootRowFor };")(escapeHtml, roots, window);
 const rows = (html) => html.split("<div class=\"rs-row\">").slice(1);
 const text = (html) => html.replace(/<[^>]+>/g, "");
 
@@ -53,4 +54,25 @@ test("no Arabic word or ayah is lost from any entry", () => {
       assert.ok(shown.includes(escapeHtml(m[1]).replace(/&[a-z]+;/g, "")), root + " lost " + m[1]);
     }
   }
+});
+
+test("a word gets its own box's meaning, not the root's first", () => {
+  // The corpus tags التَّكَاثُرُ VF3, so the letters, not the باب, find its تفاعل box.
+  assert.strictEqual(rootMeaningFor("كثر", ["تَّكَاثُرُ", 0, "N", "VN", "M", "كثر", "VN,VF3,NOM"]),
+    "کثرت میں ایک دوسرے سے آگے بڑھنے کا مقابلہ کرنا");
+  // A conjugated verb, matched by its باب.
+  assert.strictEqual(rootMeaningFor("كثر", ["أَكْثَرُوا۟", 0, "V", "PERF", "3MP", "كثر", "VF4"]), "زیادہ کرنا");
+  // Same letters as أَرَى يُرِي (افعال), but يَرَى is ثلاثی.
+  assert.notStrictEqual(rootMeaningFor("رأي", ["يَرَى", 0, "V", "IMPF", "3MS", "رأي", ""]), "دکھانا، سمجھانا");
+  // The root's own first word keeps the prebuilt first meaning.
+  assert.strictEqual(rootMeaningFor("كثر", ["كَثُرَ", 0, "V", "PERF", "3MS", "كثر", ""]), "");
+});
+
+test("the sheet marks the tapped word's box", () => {
+  const seg = ["تَّكَاثُرُ", 0, "N", "VN", "M", "كثر", "VN,VF3,NOM"];
+  const boxes = rootEntryHtml(roots["كثر"][3], rootRowFor("كثر", seg)).split("<div class=\"rs-row").slice(1);
+  const mine = boxes.filter((b) => b.startsWith(" rs-mine"));
+  assert.strictEqual(mine.length, 1);
+  assert.match(mine[0], /تَكَاثَرَ يَتَكَاثَرُ/);
+  assert.strictEqual(rootEntryHtml(roots["كثر"][3], -1).indexOf("rs-mine"), -1);
 });

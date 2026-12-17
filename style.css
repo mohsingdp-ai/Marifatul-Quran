@@ -2617,6 +2617,12 @@ html[data-theme="dark"] .share-bulk-links-tile.is-selected::after {
   margin-top: 0.2rem;
 }
 
+/* The tapped word's own box. */
+.rs-row.rs-mine {
+  border: 2px solid var(--md-tertiary);
+  background: color-mix(in srgb, var(--md-tertiary) 10%, var(--md-card));
+}
+
 .rs-word {
   display: flex;
   flex-direction: column;
