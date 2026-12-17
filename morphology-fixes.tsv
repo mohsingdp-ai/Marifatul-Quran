@@ -966,3 +966,5 @@ location	arabic	pos	features	note
 39:46:10:1	تَحْكُمُ	V	IMPF|VF:1|ROOT:حكم|LEM:حَكَمَ|2MS|MOOD:IND	second person: addressed to "you"
 41:39:4:1	تَرَى	V	IMPF|VF:1|ROOT:رأي|LEM:رَأَى|2MS|MOOD:IND	second person: addressed to "you"
 69:25:9:1	أُوتَ	V	IMPF|VF:4|PASS|ROOT:أتي|LEM:آتَى|1S|MOOD:JUS	يَٰلَيْتَنِى لَمْ أُوتَ: "I was not given"
+57:20:10:2	تَكَاثُرٌ	N	VN|VF:6|ROOT:كثر|LEM:تَكاثُر|M|INDEF|NOM	تَكَاثُر is the مصدر of تَكَاثَرَ: باب تفاعل, not مفاعلہ
+102:1:2:2	تَّكَاثُرُ	N	VN|VF:6|ROOT:كثر|LEM:تَكاثُر|M|NOM	تَكَاثُر is the مصدر of تَكَاثَرَ: باب تفاعل, not مفاعلہ
