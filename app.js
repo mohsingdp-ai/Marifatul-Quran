@@ -6109,7 +6109,7 @@
 
     // Preserve current track and essential settings
     var preserve = {};
-    var keepKeys = [PLAYBACK_STORAGE_KEY, POSITIONS_STORAGE_KEY, "ui_theme", "mushaf_scale", "mushaf_script", "browse_by", HIFZ_STORAGE_KEY, "guide_seen"];
+    var keepKeys = [PLAYBACK_STORAGE_KEY, POSITIONS_STORAGE_KEY, "ui_theme", "mushaf_scale", "mushaf_script", "browse_by", HIFZ_STORAGE_KEY, "guide_seen", "recite_promo_seen"];
     keepKeys.forEach(function (k) {
       var v = store.get(k);
       if (v !== null) preserve[k] = v;
@@ -6905,6 +6905,52 @@
   // Replayable walkthrough via the toolbar menu.
   var showGuideBtn = document.getElementById("show-guide-btn");
   if (showGuideBtn) showGuideBtn.addEventListener("click", showGuide);
+
+  /* "New: Recite" promo with the how-to video. Shown once, a moment after the app opens, to
+     people who have already been through the first-run walkthrough (never on top of it), and
+     again from the menu. "Try it now" opens the first ruku's ayat and points at its Recite button. */
+  var promoModal = document.getElementById("recite-promo-modal");
+  var promoVideo = document.getElementById("recite-promo-video");
+  function openRecitePromo() {
+    if (!promoModal) return;
+    store.set("recite_promo_seen", "true");
+    promoModal.classList.add("is-open");
+    promoModal.setAttribute("aria-hidden", "false");
+  }
+  function closeRecitePromo() {
+    if (!promoModal || !promoModal.classList.contains("is-open")) return;
+    promoModal.classList.remove("is-open");
+    promoModal.setAttribute("aria-hidden", "true");
+    if (promoVideo) promoVideo.pause();
+  }
+  function tryRecite() {
+    closeRecitePromo();
+    var first = tbody.querySelector("tr[data-global-index] .verses-toggle");
+    if (!first) return;
+    var gi = first.closest("tr").dataset.globalIndex;
+    if (!isAyatOpen(data[gi])) toggleAyat(gi);
+    var btn = tbody.querySelector("tr.ayat-row[data-ayat-for=\"" + gi + "\"] .ayat-recite");
+    if (!btn) return;
+    btn.scrollIntoView({ block: "center", behavior: "smooth" });
+    btn.classList.remove("is-pointed");
+    void btn.offsetWidth;
+    btn.classList.add("is-pointed");
+    setTimeout(function () { btn.classList.remove("is-pointed"); }, 4000);
+  }
+  if (promoModal) {
+    document.getElementById("recite-promo-btn").addEventListener("click", openRecitePromo);
+    document.getElementById("recite-promo-close").addEventListener("click", closeRecitePromo);
+    document.getElementById("recite-promo-backdrop").addEventListener("click", closeRecitePromo);
+    document.getElementById("recite-promo-later").addEventListener("click", closeRecitePromo);
+    document.getElementById("recite-promo-try").addEventListener("click", tryRecite);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeRecitePromo(); });
+    if (isGuideSeen() && store.get("recite_promo_seen") !== "true" && window.Recite) {
+      setTimeout(function () {
+        if (document.querySelector(".modal.is-open, .mq-guide-overlay")) return;
+        openRecitePromo();
+      }, 1500);
+    }
+  }
 
   // Show the guided walkthrough automatically the first time the app is opened
   // (after the first table render so the first row's controls exist).

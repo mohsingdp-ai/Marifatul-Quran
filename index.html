@@ -126,6 +126,10 @@
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
           <span data-i18n="menu.shareRukus">Share rukus</span>
         </button>
+        <button type="button" class="toolbar-menu-item" id="recite-promo-btn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
+          <span data-i18n="promo.menu">How to recite</span>
+        </button>
         <button type="button" class="toolbar-menu-item" id="show-guide-btn" data-i18n-title="menu.showGuideTitle" title="Replay the first-run guided walkthrough">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
           <span data-i18n="menu.showGuide">Show walkthrough</span>
@@ -257,6 +261,28 @@
       </table>
     </div>
   </main>
+
+  <!-- "New: Recite" promo: shown once, and again from the menu. The video loads only when played. -->
+  <div class="modal" id="recite-promo-modal" aria-hidden="true">
+    <div class="modal-backdrop" id="recite-promo-backdrop"></div>
+    <div class="modal-content recite-promo" role="dialog" aria-modal="true" aria-labelledby="recite-promo-title">
+      <div class="modal-header">
+        <h2 class="modal-title" id="recite-promo-title"><span class="recite-promo-badge" data-i18n="promo.badge">New</span> <span data-i18n="promo.title">Recite &amp; get checked</span></h2>
+        <button type="button" class="modal-close-btn" id="recite-promo-close" aria-label="Close" data-i18n-aria="settings.close">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="recite-promo-body">
+        <video class="recite-promo-video" id="recite-promo-video" controls playsinline preload="none"
+          poster="asset/promo/recite-howto.jpg" src="asset/promo/recite-howto.mp4"></video>
+        <p class="recite-promo-text" data-i18n="promo.text">Read the Quran aloud. The app listens and marks memory slips and tajweed mistakes. Works offline; your voice stays on your phone.</p>
+        <div class="recite-promo-actions">
+          <button type="button" class="btn btn-sm" id="recite-promo-later" data-i18n="promo.later">Later</button>
+          <button type="button" class="btn btn-sm btn-primary" id="recite-promo-try" data-i18n="promo.try">Try it now</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Settings Modal -->
   <div class="modal" id="settings-modal">
