@@ -185,6 +185,9 @@
       "promo.text": "Read the Quran aloud. The app listens and marks memory slips and tajweed mistakes. Works offline; your voice stays on your phone.",
       "promo.later": "Later",
       "promo.try": "Try it now",
+      "promo.short": "Recite aloud; the app marks memory and tajweed mistakes.",
+      "promo.watch": "Watch how",
+      "promo.hide": "Hide",
       "menu.showGuideTitle": "Replay the first-run guided walkthrough",
       "menu.settings": "Settings",
 
@@ -556,6 +559,9 @@
       "promo.text": "قرآن بلند آواز سے پڑھیں۔ ایپ سنتی ہے اور حفظ اور تجوید کی غلطیاں نشان زد کرتی ہے۔ بغیر انٹرنیٹ چلتی ہے؛ آپ کی آواز آپ کے فون پر ہی رہتی ہے۔",
       "promo.later": "بعد میں",
       "promo.try": "ابھی آزمائیں",
+      "promo.short": "بلند آواز سے پڑھیں؛ ایپ حفظ اور تجوید کی غلطیاں بتاتی ہے۔",
+      "promo.watch": "طریقہ دیکھیں",
+      "promo.hide": "چھپائیں",
       "menu.showGuideTitle": "شروع والی رہنمائی دوبارہ دیکھیں",
       "menu.settings": "ترتیبات",
 

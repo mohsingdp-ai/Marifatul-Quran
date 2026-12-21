@@ -6109,7 +6109,7 @@
 
     // Preserve current track and essential settings
     var preserve = {};
-    var keepKeys = [PLAYBACK_STORAGE_KEY, POSITIONS_STORAGE_KEY, "ui_theme", "mushaf_scale", "mushaf_script", "browse_by", HIFZ_STORAGE_KEY, "guide_seen", "recite_promo_seen"];
+    var keepKeys = [PLAYBACK_STORAGE_KEY, POSITIONS_STORAGE_KEY, "ui_theme", "mushaf_scale", "mushaf_script", "browse_by", HIFZ_STORAGE_KEY, "guide_seen", "recite_promo_seen", "recite_card_hidden"];
     keepKeys.forEach(function (k) {
       var v = store.get(k);
       if (v !== null) preserve[k] = v;
@@ -6906,9 +6906,9 @@
   var showGuideBtn = document.getElementById("show-guide-btn");
   if (showGuideBtn) showGuideBtn.addEventListener("click", showGuide);
 
-  /* "New: Recite" promo with the how-to video. Shown once, a moment after the app opens, to
-     people who have already been through the first-run walkthrough (never on top of it), and
-     again from the menu. "Try it now" opens the first ruku's ayat and points at its Recite button. */
+  /* "New: Recite" promo: a card under the memorization meter (until its × is tapped) and a
+     dialog with the how-to video, opened from the card or the menu. "Try it now" opens the
+     first ruku's ayat and points at its Recite button. */
   var promoModal = document.getElementById("recite-promo-modal");
   var promoVideo = document.getElementById("recite-promo-video");
   function openRecitePromo() {
@@ -6944,11 +6944,20 @@
     document.getElementById("recite-promo-later").addEventListener("click", closeRecitePromo);
     document.getElementById("recite-promo-try").addEventListener("click", tryRecite);
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeRecitePromo(); });
-    if (isGuideSeen() && store.get("recite_promo_seen") !== "true" && window.Recite) {
-      setTimeout(function () {
-        if (document.querySelector(".modal.is-open, .mq-guide-overlay")) return;
+    var card = document.getElementById("recite-card");
+    if (card && window.Recite && store.get("recite_card_hidden") !== "true") {
+      card.hidden = false;
+      var playVideo = function () {
         openRecitePromo();
-      }, 1500);
+        if (promoVideo) { var pr = promoVideo.play(); if (pr && pr.catch) pr.catch(function () {}); }
+      };
+      document.getElementById("recite-card-watch").addEventListener("click", playVideo);
+      document.getElementById("recite-card-video").addEventListener("click", playVideo);
+      document.getElementById("recite-card-try").addEventListener("click", tryRecite);
+      document.getElementById("recite-card-close").addEventListener("click", function () {
+        store.set("recite_card_hidden", "true");
+        card.hidden = true;
+      });
     }
   }
 

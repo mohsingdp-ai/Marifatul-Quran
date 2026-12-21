@@ -243,6 +243,26 @@
       <div class="hifz-meter-counts" id="hifz-meter-counts"></div>
     </div>
 
+    <!-- "New: Recite" card under the memorization meter. Tapping the picture plays the how-to
+         video in the promo dialog; × hides the card for good (the menu still has the video). -->
+    <div class="recite-card" id="recite-card" hidden>
+      <button type="button" class="recite-card-thumb" id="recite-card-watch" aria-label="Watch how to recite" data-i18n-aria="promo.watch">
+        <img src="asset/promo/recite-howto.jpg" alt="" loading="lazy" width="54" height="96">
+        <span class="recite-card-play" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>
+      </button>
+      <div class="recite-card-body">
+        <div class="recite-card-title"><span class="recite-promo-badge" data-i18n="promo.badge">New</span> <span data-i18n="promo.title">Recite &amp; get checked</span></div>
+        <p class="recite-card-text" data-i18n="promo.short">Recite aloud; the app marks memory and tajweed mistakes.</p>
+        <div class="recite-card-actions">
+          <button type="button" class="recite-card-link" id="recite-card-video" data-i18n="promo.watch">Watch how</button>
+          <button type="button" class="recite-card-link is-strong" id="recite-card-try" data-i18n="promo.try">Try it now</button>
+        </div>
+      </div>
+      <button type="button" class="recite-card-close" id="recite-card-close" aria-label="Hide" data-i18n-aria="promo.hide">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
     <div class="table-wrapper">
       <table class="ruku-table" id="ruku-table">
         <thead>
