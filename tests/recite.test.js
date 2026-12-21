@@ -1,0 +1,62 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert");
+const Recite = require("../recite.js");
+const I18N = require("../i18n.js");
+
+const t = (k, v) => I18N.t(k, v);
+const ev = (id, state, cls, ayah, word, extra) =>
+  Object.assign({ type: "checker", id, state, errorClass: cls, location: { surah: 1, ayah, word } }, extra);
+
+test("a mistake shows once confirmed and comes down when resolved", () => {
+  let m = {};
+  m = Recite.applyChecker(m, ev("a", "suspected", "short_vowel", 2, 1));
+  assert.deepStrictEqual(Object.keys(m), [], "suspected is not shown");
+  m = Recite.applyChecker(m, ev("a", "confirmed", "short_vowel", 2, 1));
+  assert.deepStrictEqual(Object.keys(m), ["a"]);
+  m = Recite.applyChecker(m, ev("a", "resolved", "short_vowel", 2, 1));
+  assert.deepStrictEqual(Object.keys(m), []);
+});
+
+test("a word still owed (suspected + due) shows, and goes on uncertain", () => {
+  let m = Recite.applyChecker({}, ev("b", "suspected", "omitted_word", 3, 2, { due: true }));
+  assert.deepStrictEqual(Object.keys(m), ["b"]);
+  m = Recite.applyChecker(m, ev("b", "uncertain", "omitted_word", 3, 2));
+  assert.deepStrictEqual(Object.keys(m), []);
+});
+
+test("applyChecker does not change its input", () => {
+  const before = {};
+  Recite.applyChecker(before, ev("c", "confirmed", "wrong_word", 1, 1));
+  assert.deepStrictEqual(before, {});
+});
+
+test("marks outside the passage are dropped and the rest sorted in reading order", () => {
+  const marks = {
+    x: ev("x", "confirmed", "ghunna", 5, 3),
+    y: ev("y", "confirmed", "wrong_word", 2, 4),
+    z: ev("z", "confirmed", "wrong_word", 9, 1),
+    w: ev("w", "confirmed", "tafkheem", 2, 1)
+  };
+  const out = Recite.sortedMarks(marks, { surah: 1, fromAyah: 1, toAyah: 7 });
+  assert.deepStrictEqual(out.map((m) => m.id), ["w", "y", "x"]);
+});
+
+test("memorization vs pronunciation classes", () => {
+  for (const c of ["wrong_word", "omitted_word", "added_word", "skipped_passage"]) assert.ok(Recite.isMemorization(c), c);
+  for (const c of ["short_vowel", "missing_shadda", "tafkheem", "consonant_sad_sin"]) assert.ok(!Recite.isMemorization(c), c);
+});
+
+test("every error class Tilawa can send has a label in both languages", () => {
+  const classes = ["wrong_word", "omitted_word", "added_word", "skipped_passage", "short_vowel", "long_vowel",
+    "vowel_length", "missing_shadda", "madd_natural", "tafkheem", "ghunna", "qalqalah"]
+    .concat(Object.keys(Recite.LETTER_PAIRS));
+  for (const lang of ["en", "ur"]) {
+    I18N.setLang ? I18N.setLang(lang) : null;
+    for (const c of classes) {
+      const label = Recite.labelFor(c, (k, v) => I18N.t(k, v));
+      assert.ok(label && !label.includes("recite.") && !label.includes("_"), lang + " " + c + " -> " + label);
+    }
+  }
+  assert.match(Recite.labelFor("consonant_sad_sin", t), /ص.*س/);
+});

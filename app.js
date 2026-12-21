@@ -1321,6 +1321,18 @@
       "</div>";
   }
 
+  /**
+   * "Recite" in the panel header: the reader recites this ruku and recite.js follows along,
+   * marking slips and pronunciation mistakes on the words. Needs the browser's microphone.
+   */
+  function reciteButtonHtml(entry) {
+    if (!window.Recite || !entry.ayahs.length) return "";
+    return "<button type=\"button\" class=\"ayat-recite\" aria-pressed=\"false\"" +
+      " data-surah=\"" + entry.surahNumber + "\" data-from=\"" + entry.ayahs[0].n + "\"" +
+      " data-to=\"" + entry.ayahs[entry.ayahs.length - 1].n + "\" title=\"" + i18n("recite.title") + "\">" +
+      MIC_SVG + "<span class=\"recite-label\">" + i18n("recite.start") + "</span></button>";
+  }
+
   function buildAyatRow(item) {
     var row = item.row;
     var entry = getRukuAyat(row);
@@ -1344,6 +1356,7 @@
           ref: row.surahNumber + ":" + versesText(row.verses) })) + "</span>" +
         "<span class=\"ayat-head-count\">" + i18n(count === 1 ? "ayat.countOne" : "ayat.countMany", { n: count }) + "</span>" +
         (toCheck ? "<span class=\"ayat-head-check\">" + i18n("timing.toCheck", { n: toCheck }) + "</span>" : "") +
+        reciteButtonHtml(entry) +
         (aiPromptEnabled()
           ? "<button type=\"button\" class=\"ayat-prompt\" title=\"" + i18n("ayat.promptRukuTitle") + "\">" +
             COPY_SVG + "<span>" + i18n("ayat.prompt") + "</span></button>"
@@ -1397,6 +1410,7 @@
 
     td.innerHTML = html;
     tr.appendChild(td);
+    if (window.Recite && window.Recite.decorate) window.Recite.decorate(td.querySelector(".ayat-panel"));
     fillTranslations(td, row);
     fillWordGlosses(td, row);
     // Word cards are the heaviest part of a panel (para 27 holds ~2,500), so a closed panel
@@ -4033,6 +4047,7 @@
   /* so the AI checks and expands our data instead of recalling it.      */
   /* ------------------------------------------------------------------ */
 
+  var MIC_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>';
   var COPY_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
 
   /** "ذَٰ (N DEM MS) + لِ (P DIST)", with the root where the corpus gives one. */

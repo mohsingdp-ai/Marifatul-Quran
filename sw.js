@@ -1,6 +1,6 @@
 /* Marifatul Quran — Service Worker */
 
-const CACHE = "mq-v48";
+const CACHE = "mq-v49";
 const MEDIA_NOTIF_TAG = "mq-media";
 
 function mediaNotifIconUrl() {
@@ -79,6 +79,10 @@ self.addEventListener("notificationclick", function (event) {
 });
 // v2: every recording was re-cleaned in place (AI noise removal); the old store is dropped on activate.
 const AUDIO_CACHE = "mq-audio-v2";
+// Recite (recite.js) keeps its speech model in the library's own cache, and the speech
+// engine's runtime files from tilawa.dev here. Both outlive app updates: ~25-70 MB each time is too much.
+const TILAWA_MODEL_CACHE = "tilawa-models";
+const TILAWA_RUNTIME_CACHE = "tilawa-runtime";
 
 /**
  * Cached audio is always a full 200 body, but media elements ask for byte ranges when
@@ -136,6 +140,7 @@ const STATIC = [
   "./material.js",
   "./i18n.js",
   "./hifz.js",
+  "./recite.js",
   "./download.js",
   "./morphology-labels.js",
   "./sarf.js",
@@ -239,7 +244,9 @@ self.addEventListener("activate", function (e) {
     Promise.all([
       caches.keys().then(function (keys) {
         return Promise.all(
-          keys.filter(function (k) { return k !== CACHE && k !== AUDIO_CACHE; })
+          keys.filter(function (k) {
+            return k !== CACHE && k !== AUDIO_CACHE && k !== TILAWA_MODEL_CACHE && k !== TILAWA_RUNTIME_CACHE;
+          })
               .map(function (k) { return caches.delete(k); })
         );
       }),
@@ -257,6 +264,24 @@ self.addEventListener("fetch", function (e) {
       url.includes("googletagmanager.com") || url.includes("google-analytics.com") ||
       url.includes("mq-users.omarchy-noop.workers.dev") ||
       url.includes("/__live")) return;
+
+  // Recite's speech engine. Its runtime files (versioned paths, never changed) are kept for
+  // offline use; the model and Quran reference the library caches itself, so they pass
+  // straight through rather than being stored twice.
+  if (url.indexOf("https://tilawa.dev/") === 0) {
+    if (url.indexOf("/runtime/ort/") < 0) return;
+    e.respondWith(
+      caches.open(TILAWA_RUNTIME_CACHE).then(function (cache) {
+        return cache.match(url).then(function (cached) {
+          return cached || fetch(e.request).then(function (res) {
+            if (res.status === 200) cache.put(url, res.clone()).catch(function () { /* quota */ });
+            return res;
+          });
+        });
+      })
+    );
+    return;
+  }
 
   // A tapped word's sound from quran.com, ~45 KB each. There are ~77k of them, so none is
   // precached; each one heard is kept here for offline. The whole file is fetched, not the

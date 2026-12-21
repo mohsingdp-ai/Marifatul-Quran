@@ -4851,3 +4851,92 @@ tr.playing.audio-paused .audio-play-btn {
 
 /* Admin user stats: one line per day */
 #user-stats { white-space: pre-line; }
+
+/* ---------------------------------------------------------------- Recite (recite.js)
+   The ruku's "Recite" pill, the status/summary line under the panel header, and the marks on
+   the words: the word being read, words already read, memory slips (red), pronunciation (amber). */
+.ayat-head .ayat-recite {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-inline-start: auto;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--md-primary);
+  border-radius: 999px;
+  background: none;
+  color: var(--md-primary);
+  font: inherit;
+  font-size: 0.8rem;
+  line-height: 1rem;
+  cursor: pointer;
+}
+.ayat-head .ayat-recite + .ayat-prompt { margin-inline-start: 0; }
+.ayat-head .ayat-recite svg { width: 0.95rem; height: 0.95rem; }
+.ayat-head .ayat-recite.is-live {
+  background: var(--md-error);
+  border-color: var(--md-error);
+  color: var(--md-on-error, #fff);
+}
+.ayat-head .ayat-recite.is-busy { opacity: 0.6; cursor: progress; }
+
+.recite-status {
+  margin: -0.15rem 0 0.6rem;
+  font-size: 0.8rem;
+  line-height: 1.25rem;
+  color: var(--md-on-surface-variant);
+}
+.recite-dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline-end: 0.4rem;
+  border-radius: 50%;
+  background: var(--md-error);
+  animation: recite-pulse 1.2s ease-in-out infinite;
+}
+@keyframes recite-pulse { 50% { opacity: 0.25; } }
+.recite-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-weight: 500;
+  color: var(--md-on-surface);
+}
+.recite-clear, .recite-jump {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--md-primary);
+  cursor: pointer;
+  text-decoration: underline;
+}
+.recite-list { margin: 0.35rem 0 0; padding-inline-start: 1.2rem; }
+.recite-list li { margin: 0.1rem 0; }
+.recite-list .rc-li-mem::marker { color: var(--md-error); }
+.recite-list .rc-li-tajweed::marker { color: #c77700; }
+.recite-note { margin: 0.35rem 0 0; font-size: 0.72rem; opacity: 0.8; }
+
+.ayah-text .rc-done { color: var(--md-on-surface); }
+.ayah-text .rc-current {
+  background: color-mix(in srgb, var(--md-primary) 22%, transparent);
+  border-radius: 0.3em;
+  box-shadow: 0 0 0 0.12em color-mix(in srgb, var(--md-primary) 22%, transparent);
+}
+.ayah-text .rc-tajweed {
+  text-decoration: underline wavy #c77700;
+  text-decoration-thickness: 0.06em;
+  text-underline-offset: 0.35em;
+}
+.ayah-text .rc-mem {
+  color: var(--md-error);
+  text-decoration: underline wavy var(--md-error);
+  text-decoration-thickness: 0.06em;
+  text-underline-offset: 0.35em;
+}
+.ayah-text .rc-flash { animation: recite-flash 1.2s ease-out; }
+@keyframes recite-flash {
+  0%, 40% { background: color-mix(in srgb, var(--md-tertiary) 45%, transparent); }
+  100% { background: transparent; }
+}
