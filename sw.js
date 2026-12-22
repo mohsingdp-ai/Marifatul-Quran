@@ -1,6 +1,6 @@
 /* Marifatul Quran — Service Worker */
 
-const CACHE = "mq-v51";
+const CACHE = "mq-v52";
 const MEDIA_NOTIF_TAG = "mq-media";
 
 function mediaNotifIconUrl() {
@@ -80,7 +80,7 @@ self.addEventListener("notificationclick", function (event) {
 // v2: every recording was re-cleaned in place (AI noise removal); the old store is dropped on activate.
 const AUDIO_CACHE = "mq-audio-v2";
 // Recite (recite.js) keeps its speech model in the library's own cache, and the speech
-// engine's runtime files from tilawa.dev here. Both outlive app updates: ~25-70 MB each time is too much.
+// engine's runtime files from tilawa.dev and its vendored library here. Both outlive app updates: ~25-70 MB each time is too much.
 const TILAWA_MODEL_CACHE = "tilawa-models";
 const TILAWA_RUNTIME_CACHE = "tilawa-runtime";
 
@@ -264,6 +264,23 @@ self.addEventListener("fetch", function (e) {
       url.includes("googletagmanager.com") || url.includes("google-analytics.com") ||
       url.includes("mq-users.omarchy-noop.workers.dev") ||
       url.includes("/__live")) return;
+
+  // Recite's vendored library (~1.1 MB): fresh when online, but kept in the Tilawa cache, which
+  // outlives app updates. In the app cache it was deleted on every update, so Recite failed
+  // offline until the next online visit even with the model saved.
+  if (url.indexOf("/vendor/tilawa/") >= 0 && url.indexOf(self.location.origin) === 0) {
+    e.respondWith(
+      caches.open(TILAWA_RUNTIME_CACHE).then(function (cache) {
+        return fetch(e.request).then(function (res) {
+          if (res.status === 200) cache.put(url, res.clone()).catch(function () { /* quota */ });
+          return res;
+        }).catch(function () {
+          return cache.match(url).then(function (c) { return c || caches.match(e.request); });
+        });
+      })
+    );
+    return;
+  }
 
   // Recite's speech engine. Its runtime files (versioned paths, never changed) are kept for
   // offline use; the model and Quran reference the library caches itself, so they pass

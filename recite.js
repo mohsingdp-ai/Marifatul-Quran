@@ -55,6 +55,44 @@
     return out === key ? cls.replace(/_/g, " ") : out;
   }
 
+  /** Tilawa writes short vowels as a / i / u after their letter in `expected` and `observed`. */
+  var HARAKAH = { a: "\u064E", i: "\u0650", u: "\u064F" };
+
+  /** "دُ (pesh)": the letter carrying the vowel, with its harakah, and the vowel's name. */
+  function vowelText(phonemes, at, t) {
+    var prev = phonemes.charAt(at - 1);
+    var letter = /[\u0621-\u064A]/.test(prev) ? prev + HARAKAH[phonemes.charAt(at)] + " " : "";
+    return letter + "(" + t("recite.vowel." + phonemes.charAt(at)) + ")";
+  }
+
+  /**
+   * The note for one mistake. For a harakah it says which vowel was expected and what was
+   * heard (al-hamdu read as al-hamda: "دُ (pesh) read as دَ (zabar)"), or which one was
+   * dropped; anything else gets its class's label.
+   */
+  function noteFor(m, t) {
+    var exp = m.expected, obs = m.observed;
+    if (m.errorClass === "short_vowel" && exp && obs) {
+      var i;
+      if (exp.length === obs.length) {
+        var swaps = [];
+        for (i = 0; i < exp.length; i++) {
+          if (exp[i] !== obs[i] && HARAKAH[exp[i]] && HARAKAH[obs[i]]) {
+            swaps.push(t("recite.err.harakahSwap", { exp: vowelText(exp, i, t), heard: vowelText(obs, i, t) }));
+          }
+        }
+        if (swaps.length) return swaps.join(" · ");
+      } else if (exp.length === obs.length + 1) {
+        for (i = 0; i < exp.length; i++) {
+          if (HARAKAH[exp[i]] && exp.slice(0, i) + exp.slice(i + 1) === obs) {
+            return t("recite.err.harakahMissing", { exp: vowelText(exp, i, t) });
+          }
+        }
+      }
+    }
+    return labelFor(m.errorClass, t);
+  }
+
   /**
    * Mistakes worth showing from the checker's event stream. Tilawa's rule: show a mistake when
    * it is "confirmed", or when it is "suspected" with `due` (a word still owed); take it down
@@ -85,6 +123,7 @@
 
   var api = {
     labelFor: labelFor,
+    noteFor: noteFor,
     isMemorization: isMemorization,
     applyChecker: applyChecker,
     sortedMarks: sortedMarks,
@@ -212,7 +251,7 @@
       var el = wordEl(panel, m.location);
       if (!el) return;
       el.classList.add(isMemorization(m.errorClass) ? "rc-mem" : "rc-tajweed");
-      var note = labelFor(m.errorClass, t);
+      var note = noteFor(m, t);
       var prev = el.getAttribute("data-rc-note");
       el.setAttribute("data-rc-note", prev && prev.indexOf(note) < 0 ? prev + " · " + note : note);
       el.title = el.getAttribute("data-rc-note");
@@ -239,7 +278,7 @@
       return "<li class=\"" + (isMemorization(m.errorClass) ? "rc-li-mem" : "rc-li-tajweed") + "\">" +
         "<button type=\"button\" class=\"recite-jump\" data-ayah=\"" + m.location.ayah + "\" data-word=\"" + m.location.word + "\">" +
         escapeHtml(t("recite.where", { ayah: m.location.ayah, word: m.location.word })) + "</button> " +
-        escapeHtml(labelFor(m.errorClass, t)) + "</li>";
+        escapeHtml(noteFor(m, t)) + "</li>";
     }).join("");
     return "<div class=\"recite-summary-head\"><span>" + escapeHtml(head) + "</span>" +
       "<button type=\"button\" class=\"recite-clear\">" + escapeHtml(t("recite.clear")) + "</button></div>" +
@@ -279,6 +318,8 @@
       });
     }).then(function (engine) {
       tilawa = engine;
+      // Ask the browser not to evict the saved model under storage pressure (Tilawa's advice for offline use).
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { /* refused */ });
       return engine;
     }).catch(function (err) {
       loading = null;
@@ -397,7 +438,9 @@
           download(btn).then(function () {
             var b = findButton(passageOf(btn)) || btn;
             setButton(b, "idle");
-            setStatus(panelFor(passageOf(btn)) || panel, escapeHtml(t("recite.ready")));
+            // Tilawa carries on without the v5 word checker if it fails to load; say so.
+            var hasVerifier = tilawa.model && tilawa.model.wordVerifier;
+            setStatus(panelFor(passageOf(btn)) || panel, escapeHtml(t(hasVerifier ? "recite.ready" : "recite.readyNoVerifier")));
           }).catch(function (err) {
             if (window.console) console.error("Recite: load failed", err);
             setButton(findButton(passageOf(btn)) || btn, "idle");

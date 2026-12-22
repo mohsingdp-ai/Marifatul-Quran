@@ -47,6 +47,18 @@ test("memorization vs pronunciation classes", () => {
   for (const c of ["short_vowel", "missing_shadda", "tafkheem", "consonant_sad_sin"]) assert.ok(!Recite.isMemorization(c), c);
 });
 
+test("a harakah note names the letter and the vowel expected and heard, or dropped", () => {
+  if (I18N.setLang) I18N.setLang("en");
+  // al-hamdu read as al-hamda: the pesh on د heard as zabar.
+  const swap = Recite.noteFor({ errorClass: "short_vowel", expected: "حaمدu", observed: "حaمدa" }, t);
+  assert.strictEqual(swap, "Harakah: دُ (pesh) read as دَ (zabar)");
+  const dropped = Recite.noteFor({ errorClass: "short_vowel", expected: "كaتiبa", observed: "كaتبa" }, t);
+  assert.strictEqual(dropped, "Harakah dropped: تِ (zer) not heard");
+  // No phonemes to compare: the class label.
+  assert.strictEqual(Recite.noteFor({ errorClass: "short_vowel" }, t), Recite.labelFor("short_vowel", t));
+  assert.strictEqual(Recite.noteFor({ errorClass: "ghunna", expected: "نna", observed: "na" }, t), Recite.labelFor("ghunna", t));
+});
+
 test("every error class Tilawa can send has a label in both languages", () => {
   const classes = ["wrong_word", "omitted_word", "added_word", "skipped_passage", "short_vowel", "long_vowel",
     "vowel_length", "missing_shadda", "madd_natural", "tafkheem", "ghunna", "qalqalah"]
