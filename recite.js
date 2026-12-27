@@ -7,9 +7,10 @@
  *
  * The library (vendor/tilawa/tilawa-web.js, an ES module, ~1.1 MB) and its model (25 MB on phones, 68 MB
  * on big machines, cached by the library after the first time) load only when Recite is first
- * tapped. That first tap downloads; the next tap starts the microphone. The split is on
- * purpose: iOS only lets a tap open the microphone while the tap is fresh, and a download
- * is not fresh.
+ * tapped. The model comes from our own copy of https://tilawa.dev/v3/, kept in a repo of its own
+ * (mohsingdp-ai/tilawa-v5-files) because of its size.
+ * That first tap downloads; the next tap starts the microphone. The split is on purpose: iOS
+ * only lets a tap open the microphone while the tap is fresh, and a download is not fresh.
  *
  * app.js draws a ".ayat-recite" button in each ruku's ayat panel header carrying
  * data-surah / data-from / data-to, and calls Recite.decorate(panel) after it rebuilds a panel.
@@ -25,6 +26,8 @@
   "use strict";
 
   var LIB_URL = "vendor/tilawa/tilawa-web.js";
+  /** Models, Quran reference and ONNX runtime. sw.js names the same address. */
+  var ASSET_URL = "https://mohsingdp-ai.github.io/tilawa-v5-files/";
 
   /** Consonant pairs Tilawa tells apart: class -> [letter it should be, letter often said instead]. */
   var LETTER_PAIRS = {
@@ -307,6 +310,7 @@
     loading = loadLib().then(function (m) {
       return m.createTilawa({
         tier: "auto",
+        assetBase: ASSET_URL,
         telemetry: false,
         onProgress: function (p) {
           var pct = Math.round((p.fraction || 0) * 100);

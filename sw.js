@@ -1,6 +1,6 @@
 /* Marifatul Quran — Service Worker */
 
-const CACHE = "mq-v52";
+const CACHE = "mq-v53";
 const MEDIA_NOTIF_TAG = "mq-media";
 
 function mediaNotifIconUrl() {
@@ -80,9 +80,13 @@ self.addEventListener("notificationclick", function (event) {
 // v2: every recording was re-cleaned in place (AI noise removal); the old store is dropped on activate.
 const AUDIO_CACHE = "mq-audio-v2";
 // Recite (recite.js) keeps its speech model in the library's own cache, and the speech
-// engine's runtime files from tilawa.dev and its vendored library here. Both outlive app updates: ~25-70 MB each time is too much.
+// engine's runtime files and its vendored library here. Both outlive app updates: ~25-70 MB each time is too much.
 const TILAWA_MODEL_CACHE = "tilawa-models";
 const TILAWA_RUNTIME_CACHE = "tilawa-runtime";
+// Our copy of the model, reference and runtime (recite.js names the same address), and where they
+// came from before mq-v53. Same layout and same bytes in both.
+const TILAWA_FILES = "https://mohsingdp-ai.github.io/tilawa-v5-files/";
+const TILAWA_OLD_FILES = "https://tilawa.dev/v3/";
 
 /**
  * Cached audio is always a full 200 body, but media elements ask for byte ranges when
@@ -284,12 +288,17 @@ self.addEventListener("fetch", function (e) {
 
   // Recite's speech engine. Its runtime files (versioned paths, never changed) are kept for
   // offline use; the model and Quran reference the library caches itself, so they pass
-  // straight through rather than being stored twice.
-  if (url.indexOf("https://tilawa.dev/") === 0) {
+  // straight through rather than being stored twice. A runtime saved under the old address
+  // (28 MB) is used as it is, so an update costs no download and still works offline. A page
+  // opened before the update still asks the old address.
+  var ownFiles = url.indexOf(TILAWA_FILES) === 0;
+  if (ownFiles || url.indexOf(TILAWA_OLD_FILES) === 0) {
     if (url.indexOf("/runtime/ort/") < 0) return;
     e.respondWith(
       caches.open(TILAWA_RUNTIME_CACHE).then(function (cache) {
         return cache.match(url).then(function (cached) {
+          return cached || (ownFiles && cache.match(TILAWA_OLD_FILES + url.slice(TILAWA_FILES.length)));
+        }).then(function (cached) {
           return cached || fetch(e.request).then(function (res) {
             if (res.status === 200) cache.put(url, res.clone()).catch(function () { /* quota */ });
             return res;
