@@ -5,9 +5,10 @@
  * word, flags memorization slips (wrong, missed, extra words) and, in its pronunciation mode,
  * harakat, letters, shadda, madd and tajweed. Audio never leaves the phone.
  *
- * The library (vendor/tilawa/tilawa-web.js, an ES module, ~1.1 MB) and its model (25 MB on phones, 68 MB
- * on big machines, cached by the library after the first time) load only when Recite is first
- * tapped. That first tap downloads; the next tap starts the microphone. The split is on
+ * The library (vendor/tilawa/tilawa-web.js, an ES module, ~350 KB), its model (~40 MB, cached by the
+ * library after the first time) and its runtime (14 MB) are all served from vendor/tilawa, never from
+ * tilawa.dev: its old model files were deleted there once and Recite stopped working. They load only
+ * when Recite is first tapped. That first tap downloads; the next tap starts the microphone. The split is on
  * purpose: iOS only lets a tap open the microphone while the tap is fresh, and a download
  * is not fresh.
  *
@@ -25,6 +26,8 @@
   "use strict";
 
   var LIB_URL = "vendor/tilawa/tilawa-web.js";
+  var ASSET_BASE = "vendor/tilawa/v6/";
+  var ORT_WASM = ASSET_BASE + "runtime/ort/1.30.0/ort-wasm-simd-threaded.wasm";
 
   /** Consonant pairs Tilawa tells apart: class -> [letter it should be, letter often said instead]. */
   var LETTER_PAIRS = {
@@ -57,10 +60,13 @@
 
   /** Tilawa writes short vowels as a / i / u after their letter in `expected` and `observed`. */
   var HARAKAH = { a: "\u064E", i: "\u0650", u: "\u064F" };
+  /** Its symbols for a letter said heavy, hidden or with qalqalah -> the letter as written. */
+  var LETTER = { "ɫ": "ل", "ʀ": "ر", "ŋ": "ن", "ɱ": "م", Q: "ق", T: "ط", B: "ب", J: "ج", D: "د" };
 
   /** "دُ (pesh)": the letter carrying the vowel, with its harakah, and the vowel's name. */
   function vowelText(phonemes, at, t) {
     var prev = phonemes.charAt(at - 1);
+    prev = LETTER[prev] || prev;
     var letter = /[\u0621-\u064A]/.test(prev) ? prev + HARAKAH[phonemes.charAt(at)] + " " : "";
     return letter + "(" + t("recite.vowel." + phonemes.charAt(at)) + ")";
   }
@@ -306,7 +312,8 @@
     setStatus(panel, escapeHtml(t("recite.loadingLib")));
     loading = loadLib().then(function (m) {
       return m.createTilawa({
-        tier: "auto",
+        assetBase: new URL(ASSET_BASE, document.baseURI).href,
+        wasmPaths: { wasm: new URL(ORT_WASM, document.baseURI).href },
         telemetry: false,
         onProgress: function (p) {
           var pct = Math.round((p.fraction || 0) * 100);
@@ -353,6 +360,8 @@
     session.subscribe(function (e) {
       if (run !== r && last !== r) return;
       if (e.type === "position") {
+        // Words shown before Tilawa saw the reader had started at another ayah: not read after all.
+        (e.withdrawn || []).forEach(function (x) { if (x.surah === passage.surah) r.done.delete(x.ayah + ":" + x.word); });
         var w = e.observed && e.observed[0] && e.observed[0].word;
         if (w && w.surah === passage.surah && w.ayah >= passage.fromAyah && w.ayah <= passage.toAyah &&
             (e.state === "locked" || e.state === "acquiring")) {
@@ -438,9 +447,7 @@
           download(btn).then(function () {
             var b = findButton(passageOf(btn)) || btn;
             setButton(b, "idle");
-            // Tilawa carries on without the v5 word checker if it fails to load; say so.
-            var hasVerifier = tilawa.model && tilawa.model.wordVerifier;
-            setStatus(panelFor(passageOf(btn)) || panel, escapeHtml(t(hasVerifier ? "recite.ready" : "recite.readyNoVerifier")));
+            setStatus(panelFor(passageOf(btn)) || panel, escapeHtml(t("recite.ready")));
           }).catch(function (err) {
             if (window.console) console.error("Recite: load failed", err);
             setButton(findButton(passageOf(btn)) || btn, "idle");

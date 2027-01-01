@@ -1,6 +1,8 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert");
+const fs = require("node:fs");
+const path = require("node:path");
 const Recite = require("../recite.js");
 const I18N = require("../i18n.js");
 
@@ -54,6 +56,9 @@ test("a harakah note names the letter and the vowel expected and heard, or dropp
   assert.strictEqual(swap, "Harakah: دُ (pesh) read as دَ (zabar)");
   const dropped = Recite.noteFor({ errorClass: "short_vowel", expected: "كaتiبa", observed: "كaتبa" }, t);
   assert.strictEqual(dropped, "Harakah dropped: تِ (zer) not heard");
+  // Tilawa's own symbols (heavy ra, qalqalah) show as the letter in the mushaf.
+  assert.strictEqual(Recite.noteFor({ errorClass: "short_vowel", expected: "ʀaB", observed: "ʀiB" }, t),
+    "Harakah: رَ (zabar) read as رِ (zer)");
   // No phonemes to compare: the class label.
   assert.strictEqual(Recite.noteFor({ errorClass: "short_vowel" }, t), Recite.labelFor("short_vowel", t));
   assert.strictEqual(Recite.noteFor({ errorClass: "ghunna", expected: "نna", observed: "na" }, t), Recite.labelFor("ghunna", t));
@@ -61,7 +66,7 @@ test("a harakah note names the letter and the vowel expected and heard, or dropp
 
 test("every error class Tilawa can send has a label in both languages", () => {
   const classes = ["wrong_word", "omitted_word", "added_word", "skipped_passage", "short_vowel", "long_vowel",
-    "vowel_length", "missing_shadda", "madd_natural", "tafkheem", "ghunna", "qalqalah"]
+    "vowel_length", "consonant_other", "missing_shadda", "madd_natural", "tafkheem", "ghunna", "qalqalah"]
     .concat(Object.keys(Recite.LETTER_PAIRS));
   for (const lang of ["en", "ur"]) {
     I18N.setLang ? I18N.setLang(lang) : null;
@@ -71,4 +76,16 @@ test("every error class Tilawa can send has a label in both languages", () => {
     }
   }
   assert.match(Recite.labelFor("consonant_sad_sin", t), /ص.*س/);
+});
+
+test("the speech files the library will ask for are in the repo, whole", () => {
+  const dir = path.join(__dirname, "../vendor/tilawa/");
+  const lib = fs.readFileSync(dir + "tilawa-web.js", "utf8");
+  const sha = (f) => require("node:crypto").createHash("sha256").update(fs.readFileSync(dir + "v6/" + f)).digest("hex");
+  for (const f of ["models/tilawa-v6-lite-int8/2/model.onnx", "models/tilawa-v6-verifier-int8/2/verifier.onnx", "reference/ref-v6-45.json"]) {
+    assert.ok(lib.includes(f.slice(0, f.lastIndexOf("/") + 1)), f);
+    assert.ok(lib.includes(sha(f)), f + " does not match the library");
+  }
+  const wasm = /ORT_WASM = ASSET_BASE \+ "([^"]+)"/.exec(fs.readFileSync(path.join(__dirname, "../recite.js"), "utf8"))[1];
+  assert.ok(fs.existsSync(dir + "v6/" + wasm), wasm);
 });

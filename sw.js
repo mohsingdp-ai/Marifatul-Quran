@@ -1,6 +1,6 @@
 /* Marifatul Quran — Service Worker */
 
-const CACHE = "mq-v53";
+const CACHE = "mq-v54";
 const MEDIA_NOTIF_TAG = "mq-media";
 
 function mediaNotifIconUrl() {
@@ -79,10 +79,11 @@ self.addEventListener("notificationclick", function (event) {
 });
 // v2: every recording was re-cleaned in place (AI noise removal); the old store is dropped on activate.
 const AUDIO_CACHE = "mq-audio-v2";
-// Recite (recite.js) keeps its speech model in the library's own cache, and the speech
-// engine's runtime files from tilawa.dev and its vendored library here. Both outlive app updates: ~25-70 MB each time is too much.
-const TILAWA_MODEL_CACHE = "tilawa-models";
-const TILAWA_RUNTIME_CACHE = "tilawa-runtime";
+// Recite (recite.js) keeps its speech model in the library's own cache, and its vendored library and
+// runtime here. Both outlive app updates: ~55 MB each time is too much. The names carry the Tilawa
+// version, so the v5 files saved under the old names are dropped on activate.
+const TILAWA_MODEL_CACHE = "tilawa-models-v6";
+const TILAWA_RUNTIME_CACHE = "tilawa-runtime-v6";
 
 /**
  * Cached audio is always a full 200 body, but media elements ask for byte ranges when
@@ -265,35 +266,25 @@ self.addEventListener("fetch", function (e) {
       url.includes("mq-users.omarchy-noop.workers.dev") ||
       url.includes("/__live")) return;
 
-  // Recite's vendored library (~1.1 MB): fresh when online, but kept in the Tilawa cache, which
-  // outlives app updates. In the app cache it was deleted on every update, so Recite failed
-  // offline until the next online visit even with the model saved.
+  // Recite's speech engine, all ours (vendor/tilawa), kept in the Tilawa cache, which outlives app
+  // updates: in the app cache it was deleted on every update, so Recite failed offline until the next
+  // online visit. The model and Quran reference the library caches itself, so they pass straight
+  // through rather than being stored twice. The runtime (versioned path, never changed) comes from the
+  // cache first; the library is fresh when online.
   if (url.indexOf("/vendor/tilawa/") >= 0 && url.indexOf(self.location.origin) === 0) {
+    var isRuntime = url.indexOf("/vendor/tilawa/v6/runtime/") >= 0;
+    if (!isRuntime && url.indexOf("/vendor/tilawa/v6/") >= 0) return;
     e.respondWith(
       caches.open(TILAWA_RUNTIME_CACHE).then(function (cache) {
-        return fetch(e.request).then(function (res) {
-          if (res.status === 200) cache.put(url, res.clone()).catch(function () { /* quota */ });
-          return res;
-        }).catch(function () {
-          return cache.match(url).then(function (c) { return c || caches.match(e.request); });
-        });
-      })
-    );
-    return;
-  }
-
-  // Recite's speech engine. Its runtime files (versioned paths, never changed) are kept for
-  // offline use; the model and Quran reference the library caches itself, so they pass
-  // straight through rather than being stored twice.
-  if (url.indexOf("https://tilawa.dev/") === 0) {
-    if (url.indexOf("/runtime/ort/") < 0) return;
-    e.respondWith(
-      caches.open(TILAWA_RUNTIME_CACHE).then(function (cache) {
-        return cache.match(url).then(function (cached) {
-          return cached || fetch(e.request).then(function (res) {
+        var fresh = function () {
+          return fetch(e.request).then(function (res) {
             if (res.status === 200) cache.put(url, res.clone()).catch(function () { /* quota */ });
             return res;
           });
+        };
+        if (isRuntime) return cache.match(url).then(function (cached) { return cached || fresh(); });
+        return fresh().catch(function () {
+          return cache.match(url).then(function (c) { return c || caches.match(e.request); });
         });
       })
     );
